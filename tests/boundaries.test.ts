@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  type BoundariesConfig,
+  checkBoundaries,
+  extractImports,
+  findCycle,
+} from '../scripts/boundaries/check.ts';
+
+const config: BoundariesConfig = {
+  modules: { shared: [], users: ['shared'], groups: ['shared', 'users'] },
+  externals: [],
+};
+const dirs = ['shared', 'users', 'groups'];
+const rules = (path: string, source: string, dirsOverride = dirs) =>
+  checkBoundaries([{ path, source }], config, dirsOverride).map((v) => v.rule);
+
+test('витягує статичні, type- і динамічні імпорти', () => {
+  const src = `
+    import { a } from './a.ts';
+    import type { B } from "../b.ts";
+    export { c } from './c.ts';
+    import './side.ts';
+    const d = await import('./d.ts');
+  `;
+  assert.deepEqual(extractImports(src), ['./a.ts', '../b.ts', './c.ts', './side.ts', './d.ts']);
+});
+
+test('дозволена залежність через index.ts — без порушень', () => {
+  assert.deepEqual(
+    rules('src/modules/groups/groups.service.ts', "import '../users/index.ts';"),
+    [],
+  );
+});
+
+test('залежність, якої немає в таблиці, — forbidden-dependency', () => {
+  assert.deepEqual(rules('src/modules/users/users.service.ts', "import '../groups/index.ts';"), [
+    'forbidden-dependency',
+  ]);
+});
+
+test('імпорт внутрішнього файлу іншого модуля — public-api-only', () => {
+  assert.deepEqual(
+    rules('src/modules/groups/groups.service.ts', "import '../users/users.repository.ts';"),
+    ['public-api-only'],
+  );
+});
+
+test('npm-пакет у src без дозволу — external; node:* дозволено', () => {
+  assert.deepEqual(rules('src/modules/users/x.ts', "import 'lodash'; import 'node:fs';"), [
+    'external',
+  ]);
+});
+
+test('platform не імпортує модулі домену', () => {
+  assert.deepEqual(rules('src/platform/db/db.ts', "import '../../modules/users/index.ts';"), [
+    'platform-isolation',
+  ]);
+});
+
+test('папка модуля, якої немає в spec, — undeclared-module', () => {
+  assert.deepEqual(rules('src/main.ts', '', [...dirs, 'payments']), ['undeclared-module']);
+});
+
+test('знаходить цикл у таблиці залежностей', () => {
+  assert.deepEqual(findCycle({ a: ['b'], b: ['c'], c: ['a'] }), ['a', 'b', 'c', 'a']);
+  assert.equal(findCycle(config.modules), undefined);
+});

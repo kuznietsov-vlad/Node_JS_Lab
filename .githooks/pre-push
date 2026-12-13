@@ -1,0 +1,6 @@
+#!/bin/sh
+# Повільніші перевірки перед пушем: smoke-тест і збірка.
+set -e
+echo "pre-push: test → build"
+npm test --silent
+npm run --silent build

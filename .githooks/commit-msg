@@ -1,0 +1,12 @@
+#!/bin/sh
+# Conventional Commits: <type>(<scope>)?: <опис>. Див. standards/checks.md
+msg=$(head -n 1 "$1")
+case "$msg" in
+  Merge*|Revert*) exit 0 ;;
+esac
+if ! printf '%s' "$msg" | grep -Eq '^(feat|fix|docs|chore|refactor|test|build|ci|perf|style)(\([a-z0-9/-]+\))?!?: .{3,}$'; then
+  echo "commit-msg: заголовок не відповідає Conventional Commits:" >&2
+  echo "  $msg" >&2
+  echo "  очікується: <type>(<scope>): <опис>, type ∈ feat|fix|docs|chore|refactor|test|build|ci|perf|style" >&2
+  exit 1
+fi

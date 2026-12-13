@@ -1,0 +1,158 @@
+import { posix } from 'node:path';
+
+export interface BoundariesConfig {
+  /** модуль → модулі, від яких йому дозволено залежати */
+  readonly modules: Readonly<Record<string, readonly string[]>>;
+  /** npm-пакети, які дозволено імпортувати з src (усе інше — лише node:*) */
+  readonly externals: readonly string[];
+}
+
+export interface SourceFile {
+  /** шлях відносно кореня репозиторію, з прямими слешами, напр. `src/modules/users/index.ts` */
+  readonly path: string;
+  readonly source: string;
+}
+
+export interface Violation {
+  readonly file: string;
+  readonly specifier: string;
+  readonly rule: string;
+  readonly message: string;
+}
+
+type Zone =
+  | { readonly kind: 'module'; readonly name: string; readonly rest: string }
+  | { readonly kind: 'platform' }
+  | { readonly kind: 'app' }
+  | { readonly kind: 'other' };
+
+const IMPORT_RE =
+  /(?:import|export)\s+(?:type\s+)?(?:[\w*{}\s,]+\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+export const extractImports = (source: string): string[] => {
+  const result: string[] = [];
+  for (const match of source.matchAll(IMPORT_RE)) {
+    const specifier = match[1] ?? match[2];
+    if (specifier) result.push(specifier);
+  }
+  return result;
+};
+
+const zoneOf = (path: string): Zone => {
+  const parts = path.split('/');
+  if (parts[0] !== 'src') return { kind: 'other' };
+  if (parts[1] === 'modules' && parts[2]) {
+    return { kind: 'module', name: parts[2], rest: parts.slice(3).join('/') };
+  }
+  if (parts[1] === 'platform') return { kind: 'platform' };
+  if (parts[1] === 'app' || parts[1] === 'main.ts') return { kind: 'app' };
+  return { kind: 'other' };
+};
+
+/** Знаходить цикл у графі дозволених залежностей (має бути ацикличним за spec). */
+export const findCycle = (modules: BoundariesConfig['modules']): string[] | undefined => {
+  const state = new Map<string, 'visiting' | 'done'>();
+  const stack: string[] = [];
+  const visit = (node: string): string[] | undefined => {
+    if (state.get(node) === 'done') return undefined;
+    if (state.get(node) === 'visiting') return [...stack.slice(stack.indexOf(node)), node];
+    state.set(node, 'visiting');
+    stack.push(node);
+    for (const dep of modules[node] ?? []) {
+      const cycle = visit(dep);
+      if (cycle) return cycle;
+    }
+    stack.pop();
+    state.set(node, 'done');
+    return undefined;
+  };
+  for (const node of Object.keys(modules)) {
+    const cycle = visit(node);
+    if (cycle) return cycle;
+  }
+  return undefined;
+};
+
+export const checkBoundaries = (
+  files: readonly SourceFile[],
+  config: BoundariesConfig,
+  moduleDirs: readonly string[],
+): Violation[] => {
+  const violations: Violation[] = [];
+  const declared = Object.keys(config.modules);
+
+  for (const dir of moduleDirs) {
+    if (!declared.includes(dir)) {
+      violations.push({
+        file: `src/modules/${dir}`,
+        specifier: '',
+        rule: 'undeclared-module',
+        message: `модуля "${dir}" немає в таблиці модулів spec.md / boundaries.json`,
+      });
+    }
+  }
+  for (const name of declared) {
+    for (const dep of config.modules[name] ?? []) {
+      if (!declared.includes(dep)) {
+        violations.push({
+          file: 'boundaries.json',
+          specifier: dep,
+          rule: 'unknown-dependency',
+          message: `"${name}" залежить від неоголошеного модуля "${dep}"`,
+        });
+      }
+    }
+  }
+  const cycle = findCycle(config.modules);
+  if (cycle) {
+    violations.push({
+      file: 'boundaries.json',
+      specifier: '',
+      rule: 'cycle',
+      message: `цикл у дозволених залежностях: ${cycle.join(' → ')}`,
+    });
+  }
+
+  for (const file of files) {
+    const from = zoneOf(file.path);
+    for (const specifier of extractImports(file.source)) {
+      const fail = (rule: string, message: string) =>
+        violations.push({ file: file.path, specifier, rule, message });
+
+      if (!specifier.startsWith('.')) {
+        if (specifier.startsWith('node:')) continue;
+        if (from.kind === 'other') continue;
+        const pkg = specifier.startsWith('@')
+          ? specifier.split('/').slice(0, 2).join('/')
+          : (specifier.split('/')[0] ?? specifier);
+        if (!config.externals.includes(pkg)) {
+          fail('external', `пакет "${pkg}" не дозволений у src (див. boundaries.json → externals)`);
+        }
+        continue;
+      }
+
+      const target = zoneOf(posix.normalize(posix.join(posix.dirname(file.path), specifier)));
+
+      if (from.kind === 'platform' && (target.kind === 'module' || target.kind === 'app')) {
+        fail('platform-isolation', 'platform не знає про модулі домену й composition root');
+      }
+      if (from.kind === 'module' && target.kind === 'app') {
+        fail('no-app-import', 'модуль не імпортує composition root (src/app)');
+      }
+      if (from.kind === 'module' && target.kind === 'module' && from.name !== target.name) {
+        const allowed = config.modules[from.name] ?? [];
+        if (!allowed.includes(target.name)) {
+          fail('forbidden-dependency', `"${from.name}" не може залежати від "${target.name}"`);
+        } else if (target.rest !== 'index.ts') {
+          fail('public-api-only', `імпорт з "${target.name}" лише через його index.ts`);
+        }
+      }
+      if (from.kind !== 'module' && from.kind !== 'other' && target.kind === 'module') {
+        if (target.rest !== 'index.ts') {
+          fail('public-api-only', `імпорт з "${target.name}" лише через його index.ts`);
+        }
+      }
+    }
+  }
+  return violations;
+};

@@ -7,4 +7,4 @@ export {
   type SettlementId,
   type UserId,
 } from './ids.ts';
-export { type Money, money, type SignedMoney } from './money.ts';
+export { assertPositive, type Money, money, type SignedMoney } from './money.ts';

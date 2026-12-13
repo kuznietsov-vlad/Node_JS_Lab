@@ -53,8 +53,18 @@ const send = (res: ServerResponse, { status, body }: HttpResponse): void => {
   res.end(body === undefined ? '' : JSON.stringify(body));
 };
 
+/**
+ * Перекладає очікувану помилку в HTTP-відповідь; `undefined` — помилка непередбачена (→ 500).
+ * Реалізацію дає composition root: platform не знає про помилки домену.
+ */
+export type ErrorMapper = (error: unknown) => HttpResponse | undefined;
+
+export interface RouterOptions {
+  readonly mapError?: ErrorMapper;
+}
+
 /** Мінімальний роутер поверх node:http; вибір проти фреймворку — adr/0002. */
-export const createRouter = (routes: readonly Route[]) => {
+export const createRouter = (routes: readonly Route[], options: RouterOptions = {}) => {
   const compiled = routes.map(compile);
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -85,6 +95,8 @@ export const createRouter = (routes: readonly Route[]) => {
         if (error instanceof SyntaxError) {
           return send(res, { status: 400, body: { error: 'invalid_json' } });
         }
+        const mapped = options.mapError?.(error);
+        if (mapped) return send(res, mapped);
         return send(res, { status: 500, body: { error: 'internal_error' } });
       }
     }

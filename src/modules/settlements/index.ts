@@ -1,5 +1,12 @@
 import type { GroupsService } from '../groups/index.ts';
-import type { GroupId, Money, SettlementId, UserId } from '../shared/index.ts';
+import {
+  assertPositive,
+  DomainError,
+  type GroupId,
+  type Money,
+  type SettlementId,
+  type UserId,
+} from '../shared/index.ts';
 
 export interface Settlement {
   readonly id: SettlementId;
@@ -26,3 +33,11 @@ export interface SettlementsService {
 export interface SettlementsDeps {
   readonly groups: Pick<GroupsService, 'isActiveMember'>;
 }
+
+/** Валідація сценарію 3 до звернення до БД (spec, «Правила валідації»). */
+export const validateSettlement = (input: RecordSettlement): void => {
+  if (input.fromUserId === input.toUserId) {
+    throw new DomainError('invalid_input', 'cannot settle with yourself');
+  }
+  assertPositive(input.amount);
+};

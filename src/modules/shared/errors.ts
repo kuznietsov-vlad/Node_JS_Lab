@@ -2,6 +2,7 @@ export type DomainErrorCode =
   | 'not_found'
   | 'not_a_member'
   | 'forbidden'
+  | 'invalid_input'
   | 'invalid_amount'
   | 'non_zero_balance';
 

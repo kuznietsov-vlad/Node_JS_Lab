@@ -6,7 +6,7 @@
     "groups": ["shared", "users"],
     "expenses": ["shared", "groups"],
     "settlements": ["shared", "groups"],
-    "balances": ["shared", "expenses", "settlements"]
+    "balances": ["shared", "groups", "expenses", "settlements"]
   },
   "externals": []
 }

@@ -23,21 +23,25 @@ erDiagram
 ```
 
 - `User(id, name, email)`; `Group(id, name, currency)`; `Membership(groupId, userId, joinedAt, leftAt?)`.
-- `Expense(id, groupId, payerId, amount, description, createdAt)`; `Share(expenseId, userId, amount)`.
+- `Expense(id, groupId, payerId, amount, description, createdBy, createdAt)` — `createdBy` потрібен сценарію 5; `Share(expenseId, userId, amount)`.
 - `Settlement(id, groupId, fromUserId, toUserId, amount, createdAt)` — переказ між учасниками.
 - **Баланс не зберігається**, а обчислюється: `net(u) = Σ сплачено u − Σ частки u + Σ переказано u − Σ отримано u`.
 - Гроші — цілі мінорні одиниці (копійки), тип `Money`; ідентифікатори — UUID v4 рядком.
 
 ## Модулі (вертикальні слайси) і дозволені залежності
 
-| Модуль        | Відповідає за                        | Може залежати від                   |
-| ------------- | ------------------------------------ | ----------------------------------- |
-| `shared`      | `Money`, id, помилки домену          | —                                   |
-| `users`       | користувачі                          | `shared`                            |
-| `groups`      | групи, членство                      | `shared`, `users`                   |
-| `expenses`    | витрати, поділ на частки             | `shared`, `groups`                  |
-| `settlements` | перекази між учасниками              | `shared`, `groups`                  |
-| `balances`    | обчислення балансів, план розрахунку | `shared`, `expenses`, `settlements` |
+| Модуль        | Відповідає за                        | Може залежати від                             |
+| ------------- | ------------------------------------ | --------------------------------------------- |
+| `shared`      | `Money`, id, помилки домену          | —                                             |
+| `users`       | користувачі                          | `shared`                                      |
+| `groups`      | групи, членство                      | `shared`, `users`                             |
+| `expenses`    | витрати, поділ на частки             | `shared`, `groups`                            |
+| `settlements` | перекази між учасниками              | `shared`, `groups`                            |
+| `balances`    | обчислення балансів, план розрахунку | `shared`, `groups`, `expenses`, `settlements` |
+
+**Напрямок залежностей лише «вниз» по таблиці; граф ацикличний.** Якщо модулю вище
+потрібна відповідь від модуля нижче (напр. `groups` питає «чи `net = 0`?»), модуль вище
+оголошує власний порт (інтерфейс), а адаптер до модуля нижче пише `src/app` — adr/0004.
 
 Модулі спілкуються лише через публічний `index.ts` іншого модуля (синхронні виклики
 в одному процесі). Інфраструктура (`platform/http`, `platform/db`) — не модуль домену;
@@ -51,7 +55,8 @@ erDiagram
 2. **Подивитися баланси.** Читаються частки, витрати й перекази групи → `net` по кожному
    учаснику → жадібний план мінімальних переказів. Нічого не записується.
 3. **Записати розрахунок.** Обидва — члени групи, сума > 0 → `INSERT Settlement`.
-4. **Вийти з групи.** Дозволено лише за `net = 0` → `UPDATE Membership SET leftAt`.
+4. **Вийти з групи.** Дозволено лише за `net = 0`; `groups` дізнається це через свій порт
+   `ExitPolicy`, реалізований у `src/app` поверх `balances` → `UPDATE Membership SET leftAt`.
 5. **Видалити витрату.** Лише автор або платник → `DELETE Share`, `DELETE Expense` в одній транзакції.
 
 ## Критерії прийняття

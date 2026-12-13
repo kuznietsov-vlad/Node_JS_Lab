@@ -1,0 +1,12 @@
+{
+  "$comment": "Машиночитна копія таблиці модулів зі spec.md. Перевіряється scripts/check-boundaries.ts.",
+  "modules": {
+    "shared": [],
+    "users": ["shared"],
+    "groups": ["shared", "users"],
+    "expenses": ["shared", "groups"],
+    "settlements": ["shared", "groups"],
+    "balances": ["shared", "groups", "expenses", "settlements"]
+  },
+  "externals": []
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Швидкі перевірки перед кожним комітом. Перелік і обґрунтування: standards/checks.md
+set -e
+echo "pre-commit: format → lint → typecheck → boundaries"
+npm run --silent format:check
+npm run --silent lint
+npm run --silent typecheck
+npm run --silent boundaries

@@ -1,0 +1,140 @@
+# CI/CD (рішення студента, adr/0011).
+# CI: на кожен PR і пуш — формат, лінт, типи, межі модулів, тести з PostgreSQL, збірка образу,
+#     Conventional Commits (заголовок PR + коміти PR). Без зелених перевірок main не прийме PR (ruleset).
+# CD: лише пуш у main — образ з GIT_SHA → ghcr.io. Далі стейдж сам тягне образ (deploy/agent.sh):
+#     у workflow немає ні IP, ні SSH, ні доступу до БД стейджу чи проду.
+# Дії закріплені за SHA коміту (тег можна переписати), версії старші за 30 днів (standards/dependencies.md).
+name: CI
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/kuznietsov-vlad/node_js_lab
+
+jobs:
+  quality:
+    name: quality (format, lint, types, boundaries)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run boundaries
+
+  test:
+    name: test (unit, integration, e2e on PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:55432/postgres
+      LOG_LEVEL: silent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Ті самі тести, що й `make test`; skipped має бути 0 — інакше PostgreSQL-тести не виконались
+      - name: tests
+        shell: bash # явно: так GitHub вмикає pipefail — падіння тестів не загубиться в | tee
+        run: node --test "tests/**/*.test.ts" | tee test.log
+      - run: grep -q "^# skipped 0$" test.log
+
+  commits:
+    name: commits (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Значення з події — лише через env: заголовок PR не потрапляє в shell як код
+      - run: scripts/ci/check-commits.sh
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  image:
+    name: image (docker build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: build (без пушу) і перевірка /version у контейнері
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: dilymo:ci
+          build-args: GIT_SHA=${{ github.sha }}
+      - name: образ без БД падає з кодом 1; SHA коміту зашитий у мітку образу
+        run: |
+          set +e
+          docker run --rm -e DATABASE_URL=postgres://nobody@127.0.0.1:1/x dilymo:ci start
+          test $? -eq 1
+          docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' dilymo:ci | grep -qx "$GITHUB_SHA"
+
+  mutation:
+    name: mutation (Stryker, лише main)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx stryker run
+
+  release:
+    name: release (образ → GHCR, лише main)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, test, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:main
+            ${{ env.IMAGE }}:sha-${{ github.sha }}

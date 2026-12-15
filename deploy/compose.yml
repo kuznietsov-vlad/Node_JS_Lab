@@ -9,7 +9,11 @@ name: dilymo
 
 x-app: &app
   env_file: app.env
+  # tini як PID 1 пересилає SIGTERM у node і прибирає зомбі; ENTRYPOINT у exec-формі — без shell.
   init: true
+  # > SHUTDOWN_DELAY_MS (5 с) + SHUTDOWN_TIMEOUT_MS (15 с): інакше Docker пошле SIGKILL посеред дренажу
+  stop_grace_period: 30s
+  # Портів хоста немає (лише мережа internal): два кольори одночасно не конфліктують, назовні — тільки Caddy.
   # Не нескінченний рестарт: якщо міграція впала (напр. lock_timeout), колір просто не стане
   # healthy, а агент залишить трафік на старому.
   restart: on-failure:3

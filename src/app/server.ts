@@ -52,6 +52,8 @@ export interface AppOptions {
   readonly routes?: readonly Route[];
   /** перевірка готовності для `/ready`; без неї (статичні дані) застосунок завжди готовий */
   readonly readiness?: () => Promise<{ ready: boolean; checks: Readonly<Record<string, string>> }>;
+  /** true після SIGTERM: `/ready` одразу 503, щоб балансувальник зняв трафік до закриття сокетів */
+  readonly draining?: () => boolean;
 }
 
 /** Етап 1: статичні дані в пам'яті; читають один одного так само, як PostgreSQL — чужі таблиці. */
@@ -106,6 +108,7 @@ export const createApp = (options: AppOptions = {}): Server => {
       path: '/ready',
       public: true,
       handler: async () => {
+        if (options.draining?.()) return { status: 503, body: { status: 'draining' } };
         const result = options.readiness
           ? await options.readiness()
           : { ready: true, checks: { storage: 'memory' } };

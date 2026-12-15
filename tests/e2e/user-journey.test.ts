@@ -38,6 +38,7 @@ const startServer = async (databaseUrl: string): Promise<Server> => {
       PORT: String(port),
       LOG_LEVEL: 'debug',
       GIT_SHA: 'e2e-sha',
+      SHUTDOWN_DELAY_MS: '1500',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -239,8 +240,17 @@ if (!adminUrl) {
       );
     });
 
-    test('SIGTERM → коректне завершення з кодом 0', async () => {
+    test('SIGTERM → /ready одразу 503, запити ще обслуговуються, потім вихід з кодом 0', async () => {
       server.process.kill('SIGTERM');
+      await new Promise((r) => setTimeout(r, 200));
+      const ready = await fetch(`${server.base}/ready`);
+      assert.equal(ready.status, 503);
+      assert.deepEqual(await ready.json(), { status: 'draining' });
+      assert.equal(
+        (await fetch(`${server.base}/health`)).status,
+        200,
+        'у вікні дренажу сервер ще відповідає',
+      );
       assert.equal(await server.exited, 0);
       assert.ok(server.logs.some((l) => l.msg === 'server.shutdown'));
     });

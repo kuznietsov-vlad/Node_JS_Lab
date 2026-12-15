@@ -95,12 +95,22 @@ jobs:
           load: true
           tags: dilymo:ci
           build-args: GIT_SHA=${{ github.sha }}
-      - name: образ без БД падає з кодом 1; SHA коміту зашитий у мітку образу
+      # .git вирізано .dockerignore, тож SHA в образі — лише з build-arg. Перевіряємо зібраний
+      # образ, а не код: сервер без DATABASE_URL (дані в пам'яті) і реальний запит до /version.
+      - name: /version у зібраному образі = SHA коміту
+        run: |
+          docker run -d --name smoke -p 3000:3000 --entrypoint node dilymo:ci dist/main.js
+          for i in $(seq 1 30); do curl -sf localhost:3000/health >/dev/null && break; sleep 1; done
+          got=$(curl -sf localhost:3000/version)
+          echo "$got"
+          test "$got" = "{\"version\":\"$GITHUB_SHA\"}"
+          docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' dilymo:ci | grep -qx "$GITHUB_SHA"
+          docker rm -f smoke
+      - name: без БД start падає з кодом 1, а не висить
         run: |
           set +e
-          docker run --rm -e DATABASE_URL=postgres://nobody@127.0.0.1:1/x dilymo:ci start
+          timeout 60 docker run --rm -e DATABASE_URL=postgres://nobody@127.0.0.1:1/x dilymo:ci start
           test $? -eq 1
-          docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' dilymo:ci | grep -qx "$GITHUB_SHA"
 
   mutation:
     name: mutation (Stryker, лише main)

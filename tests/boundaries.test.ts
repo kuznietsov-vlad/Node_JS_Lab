@@ -66,3 +66,20 @@ test('знаходить цикл у таблиці залежностей', () 
   assert.deepEqual(findCycle({ a: ['b'], b: ['c'], c: ['a'] }), ['a', 'b', 'c', 'a']);
   assert.equal(findCycle(config.modules), undefined);
 });
+
+// Рев'ю студента №4 (ai/review-04-student.md)
+
+test("рев'ю 4.1: імпорт директорії — окреме правило directory-import з точним поясненням", () => {
+  assert.deepEqual(rules('src/modules/groups/a.ts', "import '../users';"), ['directory-import']);
+  assert.deepEqual(rules('src/modules/groups/a.ts', "import '../users/';"), ['directory-import']);
+});
+
+test("рев'ю 4.2: закоментовані імпорти й рядки з текстом імпорту ігноруються", () => {
+  const source = [
+    "// import { x } from '../groups/index.ts';",
+    "/* export * from '../groups/index.ts' */",
+    'const s = "import x from \'../groups/index.ts\'";',
+    "const t = `import y from '../groups/index.ts'`;",
+  ].join('\n');
+  assert.deepEqual(rules('src/modules/users/a.ts', source), []);
+});

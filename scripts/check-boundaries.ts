@@ -11,8 +11,14 @@ const walk = (dir: string): string[] =>
     return entry.name.endsWith('.ts') ? [full] : [];
   });
 
+const srcRoot = join(root, 'src');
+if (!existsSync(srcRoot)) {
+  console.error(`boundaries: папки src/ не знайдено в ${root} — запускайте з кореня проєкту`);
+  process.exit(1);
+}
+
 const config = JSON.parse(readFileSync(join(root, 'boundaries.json'), 'utf8')) as BoundariesConfig;
-const files = walk(join(root, 'src')).map((full) => ({
+const files = walk(srcRoot).map((full) => ({
   path: relative(root, full).split(sep).join('/'),
   source: readFileSync(full, 'utf8'),
 }));

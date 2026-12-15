@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import ts from 'typescript';
 
 export interface BoundariesConfig {
   /** модуль → модулі, від яких йому дозволено залежати */
@@ -26,17 +27,12 @@ type Zone =
   | { readonly kind: 'app' }
   | { readonly kind: 'other' };
 
-const IMPORT_RE =
-  /(?:import|export)\s+(?:type\s+)?(?:[\w*{}\s,]+\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
-
-export const extractImports = (source: string): string[] => {
-  const result: string[] = [];
-  for (const match of source.matchAll(IMPORT_RE)) {
-    const specifier = match[1] ?? match[2];
-    if (specifier) result.push(specifier);
-  }
-  return result;
-};
+/**
+ * Імпорти через парсер TypeScript (не регулярку): коментарі й рядкові літерали ігноруються,
+ * статичні, type-only, re-export і динамічні `import('…')` — враховуються (adr/0006).
+ */
+export const extractImports = (source: string): string[] =>
+  ts.preProcessFile(source, true, true).importedFiles.map((file) => file.fileName);
 
 const zoneOf = (path: string): Zone => {
   const parts = path.split('/');
@@ -138,6 +134,13 @@ export const checkBoundaries = (
       }
       if (from.kind === 'module' && target.kind === 'app') {
         fail('no-app-import', 'модуль не імпортує composition root (src/app)');
+      }
+      if (target.kind === 'module' && target.rest === '' && from.kind !== 'other') {
+        fail(
+          'directory-import',
+          `імпорт директорії "${target.name}" не працює в Node ESM — вкажіть ../${target.name}/index.ts`,
+        );
+        continue;
       }
       if (from.kind === 'module' && target.kind === 'module' && from.name !== target.name) {
         const allowed = config.modules[from.name] ?? [];

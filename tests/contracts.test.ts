@@ -33,3 +33,10 @@ test('balanceExitPolicy: вийти можна лише з net = 0 (сценар
   assert.equal(await policy.canLeave(g, u('a')), true);
   assert.equal(await policy.canLeave(g, u('b')), false);
 });
+
+test("рев'ю 4.4: не-учасник групи не може «вийти» з неї", async () => {
+  const policy = balanceExitPolicy({
+    getBalances: async () => [{ userId: u('a'), net: 0 as SignedMoney }],
+  });
+  assert.equal(await policy.canLeave(g, u('stranger')), false);
+});

@@ -279,6 +279,52 @@ export const runApiScenarios = (label: string, makeApp: () => Promise<Server> | 
         assert.equal(other.status, 409);
         assert.equal(other.body.error, 'idempotency_conflict');
       });
+      test('Idempotency-Key: однаковий ключ у різних юзерів — дві окремі витрати, без 409', async () => {
+        const g = await groupOfThree();
+        const headers = { 'idempotency-key': 'retry-1' };
+        const byA = await api.post(`/groups/${g.id}/expenses`, {
+          user: g.a,
+          body: { paidBy: g.a, title: 'Таксі', amount: 200, participants: [g.a, g.b] },
+          headers,
+        });
+        const byB = await api.post(`/groups/${g.id}/expenses`, {
+          user: g.b,
+          body: { paidBy: g.b, title: 'Кава', amount: 100, participants: [g.a, g.b] },
+          headers,
+        });
+        assert.equal(byA.status, 201);
+        assert.equal(byB.status, 201, 'чужий ключ не дає 409');
+        assert.notEqual(byB.body.id, byA.body.id, 'і не повертає чужу витрату');
+        assert.equal(
+          (await netOf(g.id, g.a))[g.a],
+          50,
+          'враховано обидві: +100 за таксі, −50 за каву',
+        );
+      });
+      test('Idempotency-Key: той самий юзер і група в іншому регістрі UUID — це повтор, не дубль', async () => {
+        const g = await groupOfThree();
+        const body = { paidBy: g.a, title: 'Квитки', amount: 400, participants: [g.a, g.b] };
+        const headers = { 'idempotency-key': 'case-1' };
+        const first = await api.post(`/groups/${g.id}/expenses`, { user: g.a, body, headers });
+        const retry = await api.post(`/groups/${g.id.toUpperCase()}/expenses`, {
+          user: g.a.toUpperCase(),
+          body,
+          headers,
+        });
+        assert.equal(retry.status, 201);
+        assert.equal(retry.body.id, first.body.id);
+        assert.equal((await netOf(g.id, g.a))[g.a], 200, 'витрата врахована один раз');
+      });
+      test('Idempotency-Key довший за 200 символів → 400, а не обрізання (інакше різні ключі злипаються)', async () => {
+        const g = await groupOfThree();
+        const res = await api.post(`/groups/${g.id}/expenses`, {
+          user: g.a,
+          body: { paidBy: g.a, title: 'x', amount: 10, participants: [g.a] },
+          headers: { 'idempotency-key': 'k'.repeat(201) },
+        });
+        assert.equal(res.status, 400);
+        assert.equal(res.body.error, 'invalid_idempotency_key');
+      });
     });
 
     describe('S5–S7 баланси, розрахунок, вихід', () => {

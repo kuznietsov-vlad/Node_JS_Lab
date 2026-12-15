@@ -60,7 +60,8 @@ const compile = (route: Route): CompiledRoute => {
 const isMethod = (value: string | undefined): value is HttpMethod =>
   value === 'GET' || value === 'POST' || value === 'DELETE';
 
-class BadRequest extends Error {
+/** Некоректний HTTP-запит (не доменна помилка): глобальний обробник віддає 400 з цим кодом. */
+export class BadRequest extends Error {
   readonly code: string;
   constructor(code: string) {
     super(code);
@@ -121,7 +122,9 @@ export const createRouter = (routes: readonly Route[], options: RouterOptions = 
         }
         // Усі параметри шляху — UUID: некоректний → ресурсу не існує.
         if (!UUID_RE.test(value)) return { status: 404, body: { error: 'not_found' } };
-        params[key] = value;
+        // UUID приймаються в будь-якому регістрі, але далі йдуть канонічними: інакше сховище в
+        // пам'яті не знайшло б `ABC…`, а scope ідемпотентності розрізняв би той самий запит.
+        params[key] = value.toLowerCase();
       }
 
       const userId = headerValue(req.headers['x-user-id']);
@@ -132,6 +135,7 @@ export const createRouter = (routes: readonly Route[], options: RouterOptions = 
       const body = method === 'POST' ? await readBody(req) : undefined;
       const headers: Record<string, string | undefined> = {};
       for (const [name, value] of Object.entries(req.headers)) headers[name] = headerValue(value);
+      if (userId) headers['x-user-id'] = userId.toLowerCase();
 
       return route.handler({ method, path: url.pathname, params, headers, body });
     }
@@ -141,7 +145,7 @@ export const createRouter = (routes: readonly Route[], options: RouterOptions = 
   return (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const incomingId = headerValue(req.headers['x-request-id']);
     const businessProcessId = incomingId && incomingId.length <= 100 ? incomingId : randomUUID();
-    const userId = headerValue(req.headers['x-user-id']);
+    const userId = headerValue(req.headers['x-user-id'])?.toLowerCase();
 
     // Корінь бізнес-процесу: усе нижче бачить ID через AsyncLocalStorage (рішення студента Q8).
     return runWithContext({ businessProcessId, userId }, async () => {

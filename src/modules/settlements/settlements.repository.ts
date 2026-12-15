@@ -1,4 +1,5 @@
 import { type Db, idempotent } from '../../platform/db/index.ts';
+import { assertActiveMembers } from '../groups/index.ts';
 import {
   DomainError,
   type GroupId,
@@ -41,6 +42,7 @@ export const createPgSettlementsRepository = (db: Db): SettlementsRepository => 
     db.transaction(async () => {
       await db.sql`SELECT id FROM groups WHERE id = ${input.groupId} FOR UPDATE`; // Q6
       const outcome = await idempotent(db, idempotency, async () => {
+        await assertActiveMembers(db, input.groupId, [input.fromUserId, input.toUserId]);
         const [row] = await db.sql<SettlementRow>`
           INSERT INTO settlements (group_id, from_user_id, to_user_id, amount)
           VALUES (${input.groupId}, ${input.fromUserId}, ${input.toUserId}, ${input.amount})

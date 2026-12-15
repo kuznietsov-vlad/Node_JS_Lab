@@ -175,6 +175,39 @@ if (!adminUrl) {
       });
     });
 
+    test('20 паралельних запитів: SQL-рядки кожного мають лише його ID (ізоляція AsyncLocalStorage)', async () => {
+      await withApp(async (base) => {
+        const s = await setup(base, 3);
+        const lines: { bp: string; msg: string }[] = [];
+        configureLogger({ level: 'debug', sink: (line) => lines.push(JSON.parse(line)) });
+        try {
+          const ids = Array.from({ length: 20 }, (_, i) => `par-${i}`);
+          const replies = await Promise.all(
+            ids.map((id) =>
+              fetch(`${base}/groups/${s.groupId}/balances`, {
+                headers: { 'x-user-id': s.user, 'x-request-id': id },
+              }),
+            ),
+          );
+          assert.ok(replies.every((r) => r.status === 200));
+          const perRequest = ids.map((id) => {
+            const own = lines.filter((l) => l.bp === id);
+            const count = (msg: string) => own.filter((l) => l.msg === msg).length;
+            return `${count('http.request')}/${count('db.query')}/${count('db.result')}/${count('http.response')}`;
+          });
+          // однаковий запит → однаковий набір рядків; змішування ID дало б різні лічильники
+          assert.equal(new Set(perRequest).size, 1, perRequest.join(' '));
+          assert.match(perRequest[0] ?? '', /^1\/[1-9]\d*\/[1-9]\d*\/1$/);
+          assert.deepEqual(
+            lines.filter((l) => !ids.includes(l.bp)),
+            [],
+          );
+        } finally {
+          configureLogger({ level: 'silent' });
+        }
+      });
+    });
+
     test('кожен рядок логу, включно з SQL і результатом, містить business-process ID', async () => {
       await withApp(async (base) => {
         const s = await setup(base, 2);

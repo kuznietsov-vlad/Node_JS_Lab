@@ -104,3 +104,20 @@ export const createPgGroupsRepository = (db: Db): GroupsRepository => ({
       return 'left';
     }),
 });
+
+/**
+ * Повторна перевірка членства під блокуванням групи, одним запитом. Сервіс перевіряє до
+ * транзакції, але учасник міг вийти між перевіркою й записом — без цього клієнт отримав би
+ * `409 conflict` від тригера замість `403 not_a_member` (аудит Завдання 3, гонка «вихід ↔ витрата»). Викликати всередині транзакції репозиторію.
+ */
+export const assertActiveMembers = async (db: Db, groupId: GroupId, userIds: readonly UserId[]) => {
+  const unique = [...new Set(userIds)];
+  const rows = await db.sql<{ user_id: UserId }>`
+    SELECT user_id FROM group_members
+    WHERE group_id = ${groupId} AND left_at IS NULL AND user_id = ANY(${unique}::uuid[])`;
+  if (rows.length !== unique.length) {
+    const active = new Set(rows.map((r) => r.user_id));
+    const outsider = unique.find((id) => !active.has(id));
+    throw new DomainError('not_a_member', `user ${outsider} is not an active member of the group`);
+  }
+};

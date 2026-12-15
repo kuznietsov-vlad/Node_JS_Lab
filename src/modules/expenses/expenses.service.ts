@@ -44,7 +44,8 @@ export const createExpensesService = ({ repository, groups }: ExpensesDeps): Exp
     const title = requireString(input, 'title');
     const splits = computeShares(amount, splitType, input);
 
-    await groups.requireActiveMember(groupId, currentUserId() as UserId);
+    const createdBy = currentUserId() as UserId;
+    await groups.requireActiveMember(groupId, createdBy);
     // Одним запитом перевіряємо платника й усіх учасників — без N+1.
     const active = new Set(await groups.listActiveMemberIds(groupId));
     const outsider = [paidBy, ...splits.map((s) => s.userId)].find((id) => !active.has(id));
@@ -56,7 +57,7 @@ export const createExpensesService = ({ repository, groups }: ExpensesDeps): Exp
     }
 
     const expense = await repository.create(
-      { groupId, paidBy, title, amount, splitType, splits },
+      { groupId, createdBy, paidBy, title, amount, splitType, splits },
       idempotency,
     );
     logger.info('expenses.created', { expenseId: expense.id, amount, splitType });

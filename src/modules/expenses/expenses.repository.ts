@@ -39,6 +39,7 @@ interface ExpenseRow {
   title: string;
   amount: Money;
   split_type: SplitType;
+  created_by: UserId | null;
   created_at: Date;
 }
 
@@ -49,6 +50,7 @@ const toExpense = (row: ExpenseRow, splits: readonly Share[]): Expense => ({
   title: row.title,
   amount: row.amount,
   splitType: row.split_type,
+  createdBy: row.created_by,
   createdAt: row.created_at,
   splits,
 });
@@ -64,9 +66,9 @@ export const createPgExpensesRepository = (db: Db): ExpensesRepository => ({
           ...input.splits.map((x) => x.userId),
         ]);
         const [row] = await db.sql<ExpenseRow>`
-          INSERT INTO expenses (group_id, paid_by, title, amount, split_type)
-          VALUES (${input.groupId}, ${input.paidBy}, ${input.title}, ${input.amount}, ${input.splitType})
-          RETURNING id, group_id, paid_by, title, amount, split_type, created_at`;
+          INSERT INTO expenses (group_id, paid_by, title, amount, split_type, created_by)
+          VALUES (${input.groupId}, ${input.paidBy}, ${input.title}, ${input.amount}, ${input.splitType}, ${input.createdBy})
+          RETURNING id, group_id, paid_by, title, amount, split_type, created_by, created_at`;
         const expense = row as ExpenseRow;
         // Усі частки одним запитом — без N+1; Σ часток перевірить відкладений тригер на COMMIT.
         await db.sql`
@@ -103,7 +105,7 @@ export const createPgExpensesRepository = (db: Db): ExpensesRepository => ({
   async listByGroup(groupId) {
     // Два запити на всю групу (витрати + усі їхні частки), а не запит на кожну витрату.
     const rows = await db.sql<ExpenseRow>`
-      SELECT id, group_id, paid_by, title, amount, split_type, created_at
+      SELECT id, group_id, paid_by, title, amount, split_type, created_by, created_at
       FROM expenses WHERE group_id = ${groupId} ORDER BY created_at, id`;
     const splits = await db.sql<{ expense_id: ExpenseId; user_id: UserId; amount: Money }>`
       SELECT es.expense_id, es.user_id, es.amount

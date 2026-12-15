@@ -50,6 +50,8 @@ export interface AppOptions {
   readonly repositories?: () => Repositories;
   /** додаткові маршрути (тести) */
   readonly routes?: readonly Route[];
+  /** перевірка готовності для `/ready`; без неї (статичні дані) застосунок завжди готовий */
+  readonly readiness?: () => Promise<{ ready: boolean; checks: Readonly<Record<string, string>> }>;
 }
 
 /** Етап 1: статичні дані в пам'яті; читають один одного так само, як PostgreSQL — чужі таблиці. */
@@ -97,6 +99,21 @@ export const createApp = (options: AppOptions = {}): Server => {
       path: '/health',
       public: true,
       handler: () => ({ status: 200, body: { status: 'ok' } }),
+    },
+    {
+      // Рішення студента: /health — лише «процес живий», /ready — БД і міграції; проксі дивиться на /ready.
+      method: 'GET',
+      path: '/ready',
+      public: true,
+      handler: async () => {
+        const result = options.readiness
+          ? await options.readiness()
+          : { ready: true, checks: { storage: 'memory' } };
+        return {
+          status: result.ready ? 200 : 503,
+          body: { status: result.ready ? 'ready' : 'not_ready', ...result.checks },
+        };
+      },
     },
     {
       method: 'GET',

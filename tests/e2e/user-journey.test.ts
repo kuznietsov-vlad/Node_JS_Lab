@@ -4,10 +4,10 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import postgres from 'postgres';
-import { migrate } from '../../scripts/db/migrate.ts';
 
 /**
- * E2E (рішення студента): зібраний сервер `dist/main.js` — окремий процес на PostgreSQL;
+ * E2E (рішення студента): зібраний сервер `dist/cli.js start` — окремий процес на PostgreSQL,
+ * той самий механізм старту, що в образі: міграції структури, потім сервер;
  * тест — звичайний HTTP-клієнт без доступу до коду застосунку. Потрібен TEST_DATABASE_URL.
  */
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -30,9 +30,10 @@ interface Server {
 
 const startServer = async (databaseUrl: string): Promise<Server> => {
   const port = await freePort();
-  const child = spawn(process.execPath, [join(root, 'dist', 'main.js')], {
+  const child = spawn(process.execPath, [join(root, 'dist', 'cli.js'), 'start'], {
     env: {
       ...process.env,
+      NODE_ENV: 'production',
       DATABASE_URL: databaseUrl,
       PORT: String(port),
       LOG_LEVEL: 'debug',
@@ -75,7 +76,6 @@ if (!adminUrl) {
     const build = spawnSync('npm', ['run', '--silent', 'build'], { cwd: root, encoding: 'utf8' });
     assert.equal(build.status, 0, build.stderr);
     await admin.unsafe(`CREATE DATABASE ${dbName}`);
-    await migrate(databaseUrl);
     server = await startServer(databaseUrl);
   });
 
@@ -105,6 +105,16 @@ if (!adminUrl) {
   describe('E2E: зібраний сервер на PostgreSQL', () => {
     test('повний шлях: поїздка трьох друзів від створення групи до виходу', async () => {
       assert.equal((await call('GET', '/health')).status, 200);
+      assert.equal(
+        (await call('GET', '/ready')).status,
+        200,
+        'міграції накатив сам старт контейнера',
+      );
+      assert.ok(
+        server.logs.some(
+          (l) => l.msg === 'migrate.structure.applied' && l.file === '004_expenses_created_by.sql',
+        ),
+      );
       assert.deepEqual((await call('GET', '/version')).body, { version: 'e2e-sha' });
 
       const stamp = Date.now();
@@ -168,6 +178,11 @@ if (!adminUrl) {
         first.body.id,
         'повтор із тим самим ключем не створює другу витрату',
       );
+      assert.equal(
+        first.body.createdBy,
+        petro,
+        'нова версія записує автора витрати (міграція 004)',
+      );
 
       // Житло: по 1000 грн; бензин 1:1:2 → 375 / 375 / 750 грн.
       const balances = (await call('GET', `/groups/${trip}/balances`, { user: ira }))
@@ -230,17 +245,34 @@ if (!adminUrl) {
       assert.ok(server.logs.some((l) => l.msg === 'server.shutdown'));
     });
 
+    test('production-образ без GIT_SHA не стартує', () => {
+      const run = spawnSync(process.execPath, [join(root, 'dist', 'cli.js'), 'start'], {
+        env: {
+          ...process.env,
+          NODE_ENV: 'production',
+          GIT_SHA: '',
+          DATABASE_URL: databaseUrl,
+          PORT: '0',
+          LOG_LEVEL: 'info',
+        },
+        encoding: 'utf8',
+        timeout: 15_000,
+      });
+      assert.equal(run.status, 1);
+      assert.match(run.stdout, /GIT_SHA is not set/);
+    });
+
     test('без БД на старті процес падає одразу з кодом 1', async () => {
       const dead = new URL(databaseUrl);
       dead.port = '1';
       const started = Date.now();
-      const run = spawnSync(process.execPath, [join(root, 'dist', 'main.js')], {
+      const run = spawnSync(process.execPath, [join(root, 'dist', 'cli.js'), 'start'], {
         env: { ...process.env, DATABASE_URL: dead.toString(), PORT: '0', LOG_LEVEL: 'info' },
         encoding: 'utf8',
         timeout: 15_000,
       });
       assert.equal(run.status, 1);
-      assert.match(run.stdout, /server\.start_failed/);
+      assert.match(run.stdout, /cli\.start_failed/);
       assert.ok(Date.now() - started < 10_000);
     });
   });

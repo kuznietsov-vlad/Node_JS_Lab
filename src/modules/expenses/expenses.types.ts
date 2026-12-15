@@ -8,6 +8,8 @@ export interface Expense {
   readonly title: string;
   readonly amount: Money;
   readonly splitType: SplitType;
+  /** хто створив; null — витрата до міграції 004, ще не заповнена backfill-ом */
+  readonly createdBy: UserId | null;
   readonly createdAt: Date;
   /** Σ splits.amount === amount */
   readonly splits: readonly Share[];
@@ -15,6 +17,7 @@ export interface Expense {
 
 export interface NewExpense {
   readonly groupId: GroupId;
+  readonly createdBy: UserId;
   readonly paidBy: UserId;
   readonly title: string;
   readonly amount: Money;

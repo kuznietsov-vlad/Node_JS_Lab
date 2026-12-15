@@ -1,29 +1,28 @@
 import type { ExpenseId, GroupId, Money, UserId } from '../shared/index.ts';
-
-export interface Share {
-  readonly expenseId: ExpenseId;
-  readonly userId: UserId;
-  readonly amount: Money;
-}
+import type { Share, SplitType } from './split.ts';
 
 export interface Expense {
   readonly id: ExpenseId;
   readonly groupId: GroupId;
-  readonly payerId: UserId;
+  readonly paidBy: UserId;
+  readonly title: string;
   readonly amount: Money;
-  readonly description: string;
-  readonly createdBy: UserId;
+  readonly splitType: SplitType;
+  /** хто створив; null — витрата до міграції 004, ще не заповнена backfill-ом */
+  readonly createdBy: UserId | null;
   readonly createdAt: Date;
-  /** Σ shares.amount === amount — інваріант, перевіряється при створенні */
-  readonly shares: readonly Share[];
+  /** Σ splits.amount === amount */
+  readonly splits: readonly Share[];
 }
 
-/** Сценарій 1: поділ порівну між participantIds. */
-export interface AddExpense {
+export interface NewExpense {
   readonly groupId: GroupId;
-  readonly payerId: UserId;
+  readonly createdBy: UserId;
+  readonly paidBy: UserId;
+  readonly title: string;
   readonly amount: Money;
-  readonly description: string;
-  readonly participantIds: readonly UserId[];
-  readonly actorId: UserId;
+  readonly splitType: SplitType;
+  readonly splits: readonly Share[];
 }
+
+export type DeleteExpenseResult = 'deleted' | 'not_found' | 'participant_left';

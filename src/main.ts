@@ -1,7 +1,10 @@
-import { createApp } from './app/server.ts';
+import { logger } from './platform/logger.ts';
+import { serve } from './serve.ts';
 
-const port = Number(process.env.PORT ?? 3000);
-
-createApp().listen(port, () => {
-  process.stdout.write(`dilymo listening on http://localhost:${port}\n`);
+/** Локальна розробка (`npm run dev`): лише сервер, без міграцій. В образі — `dist/cli.js start`. */
+serve().catch((error: unknown) => {
+  logger.error('server.start_failed', {
+    error: error instanceof Error ? error.message : String(error),
+  });
+  process.exit(1);
 });

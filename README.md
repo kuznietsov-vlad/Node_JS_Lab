@@ -19,22 +19,44 @@ Dilymo («ділимо») — HTTP API для обліку спільних ви
 
 ## Як запустити
 
-Потрібен Node.js ≥ 22.18 (див. `.nvmrc`).
+Потрібен Node.js ≥ 22.18 (див. `.nvmrc`); для PostgreSQL — Docker.
 
 ```sh
 npm ci                  # install-скрипти пакетів вимкнено (.npmrc)
 npm run hooks:install   # один раз після клонування: вмикає .githooks/
-npm run dev             # http://localhost:3000/health, /version
-npm run check           # усі перевірки: формат, лінтер, типи, межі, тести, збірка
+
+# Етап 1 — статичні дані в пам'яті
+npm run dev             # http://localhost:3000
+
+# Етап 2 — PostgreSQL на ізольованому порту 55432
+npm run db:up
+DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run db:migrate
+DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run dev
+
+# Етап 3 — як у контейнері: міграції структури на старті, потім сервер (adr/0012)
+DATABASE_URL=… GIT_SHA=$(git rev-parse HEAD) node dist/cli.js start   # після npm run build
+# також: migrate | indexes | data | seed
+
+make test               # БД у Docker + усі рівні тестів (unit, інтеграційні, E2E)
+make mutation           # мутаційне тестування split.ts (Stryker)
+npm run check           # формат, лінтер, типи, межі, тести без БД, збірка
 ```
 
 ## Документи
 
-| Що                               | Де                                   |
-| -------------------------------- | ------------------------------------ |
-| Специфікація (постановка задачі) | [`spec.md`](spec.md)                 |
-| Захист Завдання 1                | [`DEFENSE.md`](DEFENSE.md)           |
-| Архітектура                      | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
-| Рішення (ADR)                    | [`adr/`](adr/)                       |
-| Власні стандарти                 | [`standards/`](standards/)           |
-| Слід роботи з AI                 | [`ai/`](ai/)                         |
+| Що                                  | Де                                                               |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| Специфікація поточного завдання (4) | [`spec.md`](spec.md)                                             |
+| Специфікація Завдання 3             | [`docs/task3/spec.md`](docs/task3/spec.md)                       |
+| CI/CD                               | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), adr/0011 |
+| Розгортання стейджу/проду           | [`deploy/README.md`](deploy/README.md)                           |
+| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md)                       |
+| Специфікація Завдання 2             | [`docs/task2/spec.md`](docs/task2/spec.md)                       |
+| Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md)                     |
+| Звіт мутацій Завдання 3             | [`docs/task3/mutation-report.md`](docs/task3/mutation-report.md) |
+| Аудит Завдання 3                    | [`docs/task3/audit.md`](docs/task3/audit.md)                     |
+| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                                       |
+| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)                             |
+| Рішення (ADR)                       | [`adr/`](adr/)                                                   |
+| Власні стандарти                    | [`standards/`](standards/)                                       |
+| Слід роботи з AI                    | [`ai/`](ai/)                                                     |

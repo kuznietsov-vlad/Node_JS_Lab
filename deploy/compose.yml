@@ -1,0 +1,66 @@
+# Стейдж і прод — той самий файл і той самий образ (рішення студента); різниця лише в env-файлі.
+# Керує агент (deploy/agent.sh); вручну — лише перше розгортання (deploy/README.md).
+#
+#   docker compose --env-file app.env --env-file state/images.env -f compose.yml …
+#
+# Blue-green: app_blue і app_green — два кольори одного сервісу; Caddy веде трафік на активний.
+
+name: dilymo
+
+x-app: &app
+  env_file: app.env
+  # tini як PID 1 пересилає SIGTERM у node і прибирає зомбі; ENTRYPOINT у exec-формі — без shell.
+  init: true
+  # > SHUTDOWN_DELAY_MS (5 с) + SHUTDOWN_TIMEOUT_MS (15 с): інакше Docker пошле SIGKILL посеред дренажу
+  stop_grace_period: 30s
+  # Портів хоста немає (лише мережа internal): два кольори одночасно не конфліктують, назовні — тільки Caddy.
+  # Не нескінченний рестарт: якщо міграція впала (напр. lock_timeout), колір просто не стане
+  # healthy, а агент залишить трафік на старому.
+  restart: on-failure:3
+  depends_on:
+    db:
+      condition: service_healthy
+  networks: [internal]
+
+services:
+  db:
+    image: postgres:16
+    env_file: app.env # POSTGRES_PASSWORD / POSTGRES_USER / POSTGRES_DB
+    volumes: [pgdata:/var/lib/postgresql/data]
+    # Порт не публікується: БД доступна лише контейнерам цього хоста — ні з інтернету, ні з CI.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    networks: [internal]
+
+  app_blue:
+    <<: *app
+    image: ${APP_IMAGE_BLUE:-ghcr.io/kuznietsov-vlad/node_js_lab:main}
+
+  app_green:
+    <<: *app
+    image: ${APP_IMAGE_GREEN:-ghcr.io/kuznietsov-vlad/node_js_lab:main}
+
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in app.env, e.g. 203-0-113-10.sslip.io}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Тека, а не файл: агент оновлює upstream.caddy атомарно (mv → новий inode), а bind-mount
+      # окремого файлу тримав би старий inode — Caddy не побачив би перемикання.
+      - ./state:/etc/caddy/state:ro
+      - caddy_data:/data
+    restart: unless-stopped
+    networks: [internal]
+
+volumes:
+  pgdata:
+  caddy_data:
+
+networks:
+  internal:

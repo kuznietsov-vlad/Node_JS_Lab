@@ -8,3 +8,7 @@ coverage/
 *.db
 .DS_Store
 DEFENSE.pdf
+.stryker-tmp/
+reports/
+deploy/state/
+deploy/app.env

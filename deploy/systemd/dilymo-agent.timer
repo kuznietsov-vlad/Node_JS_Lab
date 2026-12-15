@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll GHCR for a new Dilymo image every 45 seconds
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=45s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

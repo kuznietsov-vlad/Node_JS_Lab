@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { createApp } from '../src/app/server.ts';
-import { splitEvenly } from '../src/modules/expenses/index.ts';
-import { validateSettlement } from '../src/modules/settlements/index.ts';
+import { createApp } from '../../src/app/server.ts';
+import { splitEvenly } from '../../src/modules/expenses/index.ts';
+import { validateSettlement } from '../../src/modules/settlements/index.ts';
 import {
   DomainError,
   type DomainErrorCode,
   type GroupId,
   money,
+  requireAmount,
   type UserId,
-} from '../src/modules/shared/index.ts';
+} from '../../src/modules/shared/index.ts';
 
 const u = (id: string) => id as UserId;
 const g = 'g1' as GroupId;
@@ -33,7 +34,7 @@ test('рішення 2: переказ самому собі → invalid_input',
 });
 
 test('рішення 3: нульова сума витрати чи переказу → invalid_amount', () => {
-  assert.throws(() => splitEvenly(money(0), [u('a')]), domainError('invalid_amount'));
+  assert.throws(() => requireAmount({ amount: 0 }, 'amount'), domainError('invalid_amount'));
   assert.throws(
     () =>
       validateSettlement({ groupId: g, fromUserId: u('a'), toUserId: u('b'), amount: money(0) }),
@@ -56,6 +57,7 @@ test('рішення 4: помилки домену → стандартні HTT
       ...cases.map(([code]) => ({
         method: 'GET' as const,
         path: `/fail/${code}`,
+        public: true,
         handler: () => {
           throw new DomainError(code as DomainErrorCode, code);
         },
@@ -63,6 +65,7 @@ test('рішення 4: помилки домену → стандартні HTT
       {
         method: 'GET' as const,
         path: '/fail/unexpected',
+        public: true,
         handler: () => {
           throw new Error('boom');
         },

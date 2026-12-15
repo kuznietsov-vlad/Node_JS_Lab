@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { createApp } from '../src/app/server.ts';
-import { configureLogger } from '../src/platform/logger.ts';
+import { createApp } from '../../src/app/server.ts';
+import { configureLogger } from '../../src/platform/logger.ts';
 
 test('кожен рядок логу запиту містить його business-process ID (Q8)', async () => {
   const lines: Record<string, unknown>[] = [];

@@ -3,11 +3,11 @@ import type { AddressInfo, Socket } from 'node:net';
 import { createConnection, createServer } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import postgres from 'postgres';
-import { migrate } from '../scripts/db/migrate.ts';
-import { postgresRepositories } from '../src/app/postgres.ts';
-import { createApp } from '../src/app/server.ts';
-import { connectDb, type Db } from '../src/platform/db/index.ts';
-import { configureLogger } from '../src/platform/logger.ts';
+import { migrate } from '../../scripts/db/migrate.ts';
+import { postgresRepositories } from '../../src/app/postgres.ts';
+import { createApp } from '../../src/app/server.ts';
+import { connectDb, type Db } from '../../src/platform/db/index.ts';
+import { configureLogger } from '../../src/platform/logger.ts';
 import { runApiScenarios } from './api/scenarios.ts';
 
 /**
@@ -172,6 +172,39 @@ if (!adminUrl) {
             (l) => l.msg === 'db.query',
           ).length;
         assert.equal(await count(big, 'n1-big'), await count(small, 'n1-small'));
+      });
+    });
+
+    test('20 паралельних запитів: SQL-рядки кожного мають лише його ID (ізоляція AsyncLocalStorage)', async () => {
+      await withApp(async (base) => {
+        const s = await setup(base, 3);
+        const lines: { bp: string; msg: string }[] = [];
+        configureLogger({ level: 'debug', sink: (line) => lines.push(JSON.parse(line)) });
+        try {
+          const ids = Array.from({ length: 20 }, (_, i) => `par-${i}`);
+          const replies = await Promise.all(
+            ids.map((id) =>
+              fetch(`${base}/groups/${s.groupId}/balances`, {
+                headers: { 'x-user-id': s.user, 'x-request-id': id },
+              }),
+            ),
+          );
+          assert.ok(replies.every((r) => r.status === 200));
+          const perRequest = ids.map((id) => {
+            const own = lines.filter((l) => l.bp === id);
+            const count = (msg: string) => own.filter((l) => l.msg === msg).length;
+            return `${count('http.request')}/${count('db.query')}/${count('db.result')}/${count('http.response')}`;
+          });
+          // однаковий запит → однаковий набір рядків; змішування ID дало б різні лічильники
+          assert.equal(new Set(perRequest).size, 1, perRequest.join(' '));
+          assert.match(perRequest[0] ?? '', /^1\/[1-9]\d*\/[1-9]\d*\/1$/);
+          assert.deepEqual(
+            lines.filter((l) => !ids.includes(l.bp)),
+            [],
+          );
+        } finally {
+          configureLogger({ level: 'silent' });
+        }
       });
     });
 

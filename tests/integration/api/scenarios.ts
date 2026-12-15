@@ -379,6 +379,89 @@ export const runApiScenarios = (label: string, makeApp: () => Promise<Server> | 
       });
     });
 
+    describe('Аудит: те, що зелені тести не перевіряли', () => {
+      test('паралельні дублі з тим самим Idempotency-Key → одна витрата, однакові відповіді', async () => {
+        const g = await groupOfThree();
+        const body = { paidBy: g.a, title: 'Паралель', amount: 900, participants: [g.a, g.b, g.c] };
+        const headers = { 'idempotency-key': `par-${Date.now()}` };
+        const replies = await Promise.all(
+          Array.from({ length: 8 }, () =>
+            api.post(`/groups/${g.id}/expenses`, { user: g.a, body, headers }),
+          ),
+        );
+        assert.deepEqual(new Set(replies.map((r) => r.status)), new Set([201]));
+        assert.equal(new Set(replies.map((r) => r.body.id)).size, 1, 'одна витрата на всі дублі');
+        for (const r of replies)
+          assert.deepEqual(r.body, replies[0]?.body, 'повтор — та сама відповідь, не лише id');
+        assert.equal((await netOf(g.id, g.a))[g.a], 600, 'витрата врахована один раз');
+      });
+
+      test('гонка: вихід з групи паралельно з витратою на цього учасника — стан узгоджений', async () => {
+        for (let round = 0; round < 20; round += 1) {
+          const g = await groupOfThree();
+          const [left, expense] = await Promise.all([
+            api.post(`/groups/${g.id}/leave`, { user: g.b }),
+            api.post(`/groups/${g.id}/expenses`, {
+              user: g.a,
+              body: { paidBy: g.a, title: 'Гонка', amount: 300, participants: [g.a, g.b, g.c] },
+            }),
+          ]);
+          const net = await netOf(g.id, g.a);
+          if (left.status === 204) {
+            // b вийшов → витрата з його часткою не мала записатися, і клієнт має знати чому:
+            // саме 403 not_a_member, а не загальний 409 conflict від тригера БД.
+            assert.equal(expense.status, 403, `раунд ${round}: ${JSON.stringify(expense.body)}`);
+            assert.equal(expense.body.error, 'not_a_member');
+            assert.equal(net[g.a], 0, `раунд ${round}: баланси змінилися відхиленою витратою`);
+          } else {
+            assert.equal(left.body.error, 'non_zero_balance');
+            assert.equal(expense.status, 201);
+            assert.equal(net[g.b], -100);
+          }
+        }
+      });
+
+      test('відхилені запити не змінюють стан', async () => {
+        const g = await groupOfThree();
+        await api.post(`/groups/${g.id}/expenses`, {
+          user: g.a,
+          body: { paidBy: g.a, title: 'База', amount: 300, participants: [g.a, g.b, g.c] },
+        });
+        const before = await netOf(g.id, g.a);
+        const outsider = await createUser();
+        const rejected = [
+          await api.post(`/groups/${g.id}/expenses`, {
+            user: g.a,
+            body: {
+              paidBy: g.a,
+              title: 'x',
+              amount: 100,
+              splitType: 'exact',
+              splits: [{ userId: g.b, amount: 99 }],
+            },
+          }),
+          await api.post(`/groups/${g.id}/expenses`, {
+            user: g.a,
+            body: { paidBy: g.a, title: 'x', amount: 100, participants: [g.a, outsider] },
+          }),
+          await api.post(`/groups/${g.id}/expenses`, {
+            user: outsider,
+            body: { paidBy: outsider, title: 'x', amount: 100, participants: [outsider] },
+          }),
+          await api.post(`/groups/${g.id}/settlements`, {
+            user: g.b,
+            body: { fromUserId: g.b, toUserId: outsider, amount: 100 },
+          }),
+          await api.post(`/groups/${g.id}/leave`, { user: g.b }),
+        ];
+        assert.ok(
+          rejected.every((r) => r.status >= 400),
+          rejected.map((r) => r.status).join(),
+        );
+        assert.deepEqual(await netOf(g.id, g.a), before);
+      });
+    });
+
     test('кожна відповідь має X-Request-Id; переданий клієнтом зберігається', async () => {
       const res = await api.get('/health', { headers: { 'x-request-id': 'req-from-client' } });
       assert.equal(res.headers.get('x-request-id'), 'req-from-client');

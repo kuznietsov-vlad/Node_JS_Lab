@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { balanceExitPolicy } from '../src/app/exit-policy.ts';
-import type { MemberBalance } from '../src/modules/balances/index.ts';
-import { splitEvenly } from '../src/modules/expenses/index.ts';
-import { type GroupId, money, type SignedMoney, type UserId } from '../src/modules/shared/index.ts';
+import { balanceExitPolicy } from '../../src/app/exit-policy.ts';
+import type { MemberBalance } from '../../src/modules/balances/index.ts';
+import { splitEvenly } from '../../src/modules/expenses/index.ts';
+import {
+  type GroupId,
+  money,
+  type SignedMoney,
+  type UserId,
+} from '../../src/modules/shared/index.ts';
 
 const u = (id: string) => id as UserId;
 const g = 'g1' as GroupId;

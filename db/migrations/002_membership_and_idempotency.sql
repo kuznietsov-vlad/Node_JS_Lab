@@ -1,6 +1,4 @@
 -- Рішення студента Q1, Q4 (spec.md): м'який вихід із групи, лише активні учасники, ідемпотентність.
-BEGIN;
-
 -- Q1: вихід = left_at = now(); повернення = left_at = NULL. Історія й FK лишаються цілими.
 ALTER TABLE group_members ADD COLUMN left_at TIMESTAMPTZ NULL;
 
@@ -105,4 +103,3 @@ CREATE TABLE idempotency_keys (
 
 CREATE INDEX idx_idempotency_keys_created ON idempotency_keys (created_at);
 
-COMMIT;

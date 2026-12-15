@@ -5,7 +5,7 @@ import {
   checkBoundaries,
   extractImports,
   findCycle,
-} from '../scripts/boundaries/check.ts';
+} from '../../scripts/boundaries/check.ts';
 
 const config: BoundariesConfig = {
   modules: { shared: [], users: ['shared'], groups: ['shared', 'users'] },

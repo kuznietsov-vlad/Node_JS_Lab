@@ -33,18 +33,23 @@ npm run db:up
 DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run db:migrate
 DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run dev
 
-npm run check           # формат, лінтер, типи, межі, тести (без БД), збірка
-npm run test:pg         # усі тести, включно з PostgreSQL (окрема база на прогін)
+make test               # БД у Docker + усі рівні тестів (unit, інтеграційні, E2E)
+make mutation           # мутаційне тестування split.ts (Stryker)
+npm run check           # формат, лінтер, типи, межі, тести без БД, збірка
 ```
 
 ## Документи
 
-| Що                                  | Де                                         |
-| ----------------------------------- | ------------------------------------------ |
-| Специфікація поточного завдання (2) | [`spec.md`](spec.md)                       |
-| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md) |
-| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                 |
-| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)       |
-| Рішення (ADR)                       | [`adr/`](adr/)                             |
-| Власні стандарти                    | [`standards/`](standards/)                 |
-| Слід роботи з AI                    | [`ai/`](ai/)                               |
+| Що                                  | Де                                                               |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| Специфікація поточного завдання (3) | [`spec.md`](spec.md)                                             |
+| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md)                       |
+| Специфікація Завдання 2             | [`docs/task2/spec.md`](docs/task2/spec.md)                       |
+| Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md)                     |
+| Звіт мутацій Завдання 3             | [`docs/task3/mutation-report.md`](docs/task3/mutation-report.md) |
+| Аудит Завдання 3                    | [`docs/task3/audit.md`](docs/task3/audit.md)                     |
+| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                                       |
+| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)                             |
+| Рішення (ADR)                       | [`adr/`](adr/)                                                   |
+| Власні стандарти                    | [`standards/`](standards/)                                       |
+| Слід роботи з AI                    | [`ai/`](ai/)                                                     |

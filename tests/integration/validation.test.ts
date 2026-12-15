@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { createApp } from '../src/app/server.ts';
-import { splitEvenly } from '../src/modules/expenses/index.ts';
-import { validateSettlement } from '../src/modules/settlements/index.ts';
+import { createApp } from '../../src/app/server.ts';
+import { splitEvenly } from '../../src/modules/expenses/index.ts';
+import { validateSettlement } from '../../src/modules/settlements/index.ts';
 import {
   DomainError,
   type DomainErrorCode,
@@ -11,7 +11,7 @@ import {
   money,
   requireAmount,
   type UserId,
-} from '../src/modules/shared/index.ts';
+} from '../../src/modules/shared/index.ts';
 
 const u = (id: string) => id as UserId;
 const g = 'g1' as GroupId;

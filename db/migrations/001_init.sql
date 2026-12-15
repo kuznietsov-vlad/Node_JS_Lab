@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 CREATE TABLE currencies (
@@ -221,4 +219,3 @@ LEFT JOIN ledger l
    AND l.user_id = gm.user_id
 GROUP BY gm.group_id, gm.user_id;
 
-COMMIT;

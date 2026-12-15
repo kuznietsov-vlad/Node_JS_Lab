@@ -37,6 +37,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run boundaries
+      - run: npm audit --audit-level=high
 
   test:
     name: test (unit, integration, e2e on PostgreSQL)

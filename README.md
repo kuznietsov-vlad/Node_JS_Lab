@@ -33,6 +33,10 @@ npm run db:up
 DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run db:migrate
 DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run dev
 
+# Етап 3 — як у контейнері: міграції структури на старті, потім сервер (adr/0012)
+DATABASE_URL=… GIT_SHA=$(git rev-parse HEAD) node dist/cli.js start   # після npm run build
+# також: migrate | indexes | data | seed
+
 make test               # БД у Docker + усі рівні тестів (unit, інтеграційні, E2E)
 make mutation           # мутаційне тестування split.ts (Stryker)
 npm run check           # формат, лінтер, типи, межі, тести без БД, збірка
@@ -42,7 +46,10 @@ npm run check           # формат, лінтер, типи, межі, тес
 
 | Що                                  | Де                                                               |
 | ----------------------------------- | ---------------------------------------------------------------- |
-| Специфікація поточного завдання (3) | [`spec.md`](spec.md)                                             |
+| Специфікація поточного завдання (4) | [`spec.md`](spec.md)                                             |
+| Специфікація Завдання 3             | [`docs/task3/spec.md`](docs/task3/spec.md)                       |
+| CI/CD                               | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), adr/0011 |
+| Розгортання стейджу/проду           | [`deploy/README.md`](deploy/README.md)                           |
 | Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md)                       |
 | Специфікація Завдання 2             | [`docs/task2/spec.md`](docs/task2/spec.md)                       |
 | Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md)                     |

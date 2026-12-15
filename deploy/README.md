@@ -51,3 +51,13 @@ cat /opt/dilymo/deploy/state/active_color             # blue | green
 у два релізи (expand → contract): спершу додати (nullable-колонка, `NOT VALID`), заповнити
 (`db/data`), почати використовувати; видаляти чи робити `NOT NULL` — наступним релізом.
 Приклад — `expenses.created_by` (`004`, `db/data/001`, `db/indexes/001`).
+
+## Якщо щось не так
+
+| Симптом                                            | Причина і що робити                                                                                                                             |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker pull` → `denied` / `unauthorized`          | пакет GHCR приватний: зробити публічним або `docker login ghcr.io` з токеном `read:packages`                                                    |
+| HTTPS не відкривається 1–2 хв після першого старту | Caddy отримує сертифікат: `docker compose … logs caddy`                                                                                         |
+| Let's Encrypt відмовляє для `sslip.io` (ліміти)    | у `app.env` замінити `sslip.io` на `nip.io` і запустити `./agent.sh`                                                                            |
+| агент пише `already failed health check`           | цей образ не став healthy; лог контейнера агент надрукував у попередньому запуску (`journalctl -u dilymo-agent`); виправити й злити новий коміт |
+| `/ready` → 503 `migrations: pending`               | міграція структури впала (напр. `lock_timeout`): `docker compose … logs app_<колір>`                                                            |

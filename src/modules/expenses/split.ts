@@ -35,7 +35,7 @@ export const splitEvenly = (amount: Money, participantIds: readonly UserId[]): S
   const sorted = [...participantIds].sort();
   const base = Math.floor(amount / sorted.length);
   const remainder = amount - base * sorted.length;
-  return sorted.map((userId, i) => ({ userId, amount: money(base + (i < remainder ? 1 : 0)) }));
+  return sorted.map((userId,i)=>({userId,amount:money(base+(i>=sorted.length-remainder?1:0))}))
 };
 
 /**

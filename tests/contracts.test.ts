@@ -8,19 +8,15 @@ import { type GroupId, money, type SignedMoney, type UserId } from '../src/modul
 const u = (id: string) => id as UserId;
 const g = 'g1' as GroupId;
 
-test('splitEvenly: Σ часток = сума, залишок — першим за userId (сценарій 1)', () => {
+test('splitEvenly: Σ часток = сума, залишок — першим за userId (Завдання 1)', () => {
   const shares = splitEvenly(money(1000), [u('c'), u('a'), u('b')]);
   assert.deepEqual(
-    [...shares],
+    shares.map((x) => [x.userId, x.amount]),
     [
       [u('a'), 334],
       [u('b'), 333],
       [u('c'), 333],
     ],
-  );
-  assert.equal(
-    [...shares.values()].reduce((sum, x) => sum + x, 0),
-    1000,
   );
 });
 

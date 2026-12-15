@@ -1,18 +1,5 @@
-import type { UserId } from '../shared/index.ts';
-
-export interface User {
-  readonly id: UserId;
-  readonly name: string;
-  readonly email: string;
-}
-
-export interface CreateUser {
-  readonly name: string;
-  readonly email: string;
-}
-
-export interface UsersService {
-  create(input: CreateUser): Promise<User>;
-  /** @throws DomainError('not_found') */
-  get(id: UserId): Promise<User>;
-}
+export { createMemoryUsersRepository } from './users.memory.ts';
+export type { UsersRepository } from './users.repository.ts';
+export { usersRoutes } from './users.routes.ts';
+export { createUsersService, type UsersDeps, type UsersService } from './users.service.ts';
+export type { CreateUser, User } from './users.types.ts';

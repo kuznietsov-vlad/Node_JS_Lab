@@ -1,12 +1,19 @@
 export type DomainErrorCode =
-  | 'not_found'
-  | 'not_a_member'
-  | 'forbidden'
   | 'invalid_input'
   | 'invalid_amount'
-  | 'non_zero_balance';
+  | 'unauthenticated'
+  | 'not_a_member'
+  | 'forbidden'
+  | 'not_found'
+  | 'email_taken'
+  | 'already_member'
+  | 'non_zero_balance'
+  | 'participant_left'
+  | 'idempotency_conflict'
+  | 'conflict'
+  | 'db_unavailable';
 
-/** Очікувана помилка предметної області; HTTP-шар перекладає код у статус. */
+/** Очікувана помилка предметної області; глобальний обробник перекладає код у статус. */
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { createApp } from '../src/app/server.ts';
+import { createApp } from '../../src/app/server.ts';
 
 const app = createApp({ version: 'test-sha' });
 let baseUrl = '';

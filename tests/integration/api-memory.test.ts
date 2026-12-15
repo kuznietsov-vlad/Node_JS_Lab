@@ -1,5 +1,5 @@
-import { createApp } from '../src/app/server.ts';
-import { configureLogger } from '../src/platform/logger.ts';
+import { createApp } from '../../src/app/server.ts';
+import { configureLogger } from '../../src/platform/logger.ts';
 import { runApiScenarios } from './api/scenarios.ts';
 
 configureLogger({ level: 'silent' });

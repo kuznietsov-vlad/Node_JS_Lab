@@ -3,11 +3,11 @@ import type { AddressInfo, Socket } from 'node:net';
 import { createConnection, createServer } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import postgres from 'postgres';
-import { migrate } from '../scripts/db/migrate.ts';
-import { postgresRepositories } from '../src/app/postgres.ts';
-import { createApp } from '../src/app/server.ts';
-import { connectDb, type Db } from '../src/platform/db/index.ts';
-import { configureLogger } from '../src/platform/logger.ts';
+import { migrate } from '../../scripts/db/migrate.ts';
+import { postgresRepositories } from '../../src/app/postgres.ts';
+import { createApp } from '../../src/app/server.ts';
+import { connectDb, type Db } from '../../src/platform/db/index.ts';
+import { configureLogger } from '../../src/platform/logger.ts';
 import { runApiScenarios } from './api/scenarios.ts';
 
 /**

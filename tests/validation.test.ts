@@ -9,6 +9,7 @@ import {
   type DomainErrorCode,
   type GroupId,
   money,
+  requireAmount,
   type UserId,
 } from '../src/modules/shared/index.ts';
 
@@ -33,7 +34,7 @@ test('рішення 2: переказ самому собі → invalid_input',
 });
 
 test('рішення 3: нульова сума витрати чи переказу → invalid_amount', () => {
-  assert.throws(() => splitEvenly(money(0), [u('a')]), domainError('invalid_amount'));
+  assert.throws(() => requireAmount({ amount: 0 }, 'amount'), domainError('invalid_amount'));
   assert.throws(
     () =>
       validateSettlement({ groupId: g, fromUserId: u('a'), toUserId: u('b'), amount: money(0) }),
@@ -56,6 +57,7 @@ test('рішення 4: помилки домену → стандартні HTT
       ...cases.map(([code]) => ({
         method: 'GET' as const,
         path: `/fail/${code}`,
+        public: true,
         handler: () => {
           throw new DomainError(code as DomainErrorCode, code);
         },
@@ -63,6 +65,7 @@ test('рішення 4: помилки домену → стандартні HTT
       {
         method: 'GET' as const,
         path: '/fail/unexpected',
+        public: true,
         handler: () => {
           throw new Error('boom');
         },

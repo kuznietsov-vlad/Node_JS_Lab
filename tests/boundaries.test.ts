@@ -9,7 +9,7 @@ import {
 
 const config: BoundariesConfig = {
   modules: { shared: [], users: ['shared'], groups: ['shared', 'users'] },
-  externals: [],
+  externals: { postgres: ['src/platform/db/'] },
 };
 const dirs = ['shared', 'users', 'groups'];
 const rules = (path: string, source: string, dirsOverride = dirs) =>
@@ -82,4 +82,38 @@ test("рев'ю 4.2: закоментовані імпорти й рядки з 
     "const t = `import y from '../groups/index.ts'`;",
   ].join('\n');
   assert.deepEqual(rules('src/modules/users/a.ts', source), []);
+});
+
+// Завдання 2: шари
+
+test('SQL лише в репозиторіях: сервіс, що імпортує platform/db, — db-outside-repository', () => {
+  assert.deepEqual(
+    rules(
+      'src/modules/users/users.service.ts',
+      "import { connectDb } from '../../platform/db/index.ts';",
+    ),
+    ['db-outside-repository'],
+  );
+  assert.deepEqual(
+    rules(
+      'src/modules/users/users.repository.ts',
+      "import type { Db } from '../../platform/db/index.ts';",
+    ),
+    [],
+  );
+});
+
+test('роути не імпортують репозиторій — routes-layer', () => {
+  assert.deepEqual(
+    rules('src/modules/users/users.routes.ts', "import { x } from './users.repository.ts';"),
+    ['routes-layer'],
+  );
+});
+
+test('драйвер postgres — лише з platform/db', () => {
+  assert.deepEqual(
+    rules('src/modules/users/users.repository.ts', "import postgres from 'postgres';"),
+    ['external-scope'],
+  );
+  assert.deepEqual(rules('src/platform/db/db.ts', "import postgres from 'postgres';"), []);
 });

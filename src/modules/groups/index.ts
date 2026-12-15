@@ -1,5 +1,5 @@
 export { createMemoryGroupsRepository } from './groups.memory.ts';
-export type { GroupsRepository } from './groups.repository.ts';
+export { createPgGroupsRepository, type GroupsRepository } from './groups.repository.ts';
 export { groupsRoutes } from './groups.routes.ts';
 export {
   createGroupsService,

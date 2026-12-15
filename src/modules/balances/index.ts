@@ -1,5 +1,9 @@
 export { createMemoryBalancesRepository, type MemoryBalancesDeps } from './balances.memory.ts';
-export type { BalancesRepository, MemberBalance } from './balances.repository.ts';
+export {
+  type BalancesRepository,
+  createPgBalancesRepository,
+  type MemberBalance,
+} from './balances.repository.ts';
 export { balancesRoutes } from './balances.routes.ts';
 export {
   type BalancesDeps,

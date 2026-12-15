@@ -1,5 +1,5 @@
 export { createMemoryExpensesRepository, type MemoryExpensesDeps } from './expenses.memory.ts';
-export type { ExpensesRepository } from './expenses.repository.ts';
+export { createPgExpensesRepository, type ExpensesRepository } from './expenses.repository.ts';
 export { expensesRoutes } from './expenses.routes.ts';
 export {
   createExpensesService,

@@ -8,5 +8,5 @@
     "settlements": ["shared", "groups"],
     "balances": ["shared", "groups", "expenses", "settlements"]
   },
-  "externals": []
+  "externals": { "postgres": ["src/platform/db/"] }
 }

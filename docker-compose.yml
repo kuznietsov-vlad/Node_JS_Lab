@@ -1,0 +1,10 @@
+# Ізольована локальна БД: порт 55432, а не 5432–5434 (рекомендація завдання).
+# Тести створюють окрему базу на кожен прогін і видаляють її після себе.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dilymo
+    ports:
+      - "55432:5432"

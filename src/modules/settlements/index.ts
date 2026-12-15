@@ -1,5 +1,8 @@
 export { createMemorySettlementsRepository } from './settlements.memory.ts';
-export type { SettlementsRepository } from './settlements.repository.ts';
+export {
+  createPgSettlementsRepository,
+  type SettlementsRepository,
+} from './settlements.repository.ts';
 export { settlementsRoutes } from './settlements.routes.ts';
 export {
   createSettlementsService,

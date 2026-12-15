@@ -4,8 +4,11 @@ import ts from 'typescript';
 export interface BoundariesConfig {
   /** модуль → модулі, від яких йому дозволено залежати */
   readonly modules: Readonly<Record<string, readonly string[]>>;
-  /** npm-пакети, які дозволено імпортувати з src (усе інше — лише node:*) */
-  readonly externals: readonly string[];
+  /**
+   * npm-пакет → префікси шляхів у src, звідки його дозволено імпортувати (усе інше — лише node:*).
+   * Напр. `{ "postgres": ["src/platform/db/"] }`: драйвер БД не просочується в модулі.
+   */
+  readonly externals: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface SourceFile {
@@ -121,14 +124,38 @@ export const checkBoundaries = (
         const pkg = specifier.startsWith('@')
           ? specifier.split('/').slice(0, 2).join('/')
           : (specifier.split('/')[0] ?? specifier);
-        if (!config.externals.includes(pkg)) {
+        const allowedIn = config.externals[pkg];
+        if (!allowedIn) {
           fail('external', `пакет "${pkg}" не дозволений у src (див. boundaries.json → externals)`);
+        } else if (!allowedIn.some((prefix) => file.path.startsWith(prefix))) {
+          fail(
+            'external-scope',
+            `пакет "${pkg}" дозволено імпортувати лише з ${allowedIn.join(', ')}`,
+          );
         }
         continue;
       }
 
       const target = zoneOf(posix.normalize(posix.join(posix.dirname(file.path), specifier)));
 
+      const targetPath = posix.normalize(posix.join(posix.dirname(file.path), specifier));
+      const fileName = posix.basename(file.path);
+      // Завдання 2: SQL і транзакції — лише в репозиторіях.
+      if (
+        from.kind === 'module' &&
+        targetPath.startsWith('src/platform/db/') &&
+        !fileName.endsWith('.repository.ts')
+      ) {
+        fail('db-outside-repository', 'доступ до БД (platform/db) — лише з *.repository.ts');
+      }
+      // Роути знають лише HTTP: сервіс, а не репозиторій чи БД.
+      if (
+        fileName.endsWith('.routes.ts') &&
+        (/\.(repository|memory)(\.ts)?$/.test(targetPath) ||
+          targetPath.startsWith('src/platform/db/'))
+      ) {
+        fail('routes-layer', 'роути викликають сервіси, а не репозиторії чи БД');
+      }
       if (from.kind === 'platform' && (target.kind === 'module' || target.kind === 'app')) {
         fail('platform-isolation', 'platform не знає про модулі домену й composition root');
       }

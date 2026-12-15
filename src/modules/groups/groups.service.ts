@@ -8,7 +8,10 @@ export interface GroupsService {
   addMember(groupId: GroupId, userId: UserId): Promise<Membership>;
   isActiveMember(groupId: GroupId, userId: UserId): Promise<boolean>;
   listActiveMembers(groupId: GroupId): Promise<readonly Membership[]>;
-  /** Сценарій 4: дозволено лише якщо ExitPolicy каже так. @throws DomainError('non_zero_balance') */
+  /**
+   * Сценарій 4: спершу isActiveMember (інакше not_a_member), потім ExitPolicy.
+   * @throws DomainError('not_a_member' | 'non_zero_balance')
+   */
   leave(groupId: GroupId, userId: UserId): Promise<void>;
 }
 

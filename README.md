@@ -39,12 +39,14 @@ npm run test:pg         # усі тести, включно з PostgreSQL (ок�
 
 ## Документи
 
-| Що                                  | Де                                         |
-| ----------------------------------- | ------------------------------------------ |
-| Специфікація поточного завдання (2) | [`spec.md`](spec.md)                       |
-| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md) |
-| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                 |
-| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)       |
-| Рішення (ADR)                       | [`adr/`](adr/)                             |
-| Власні стандарти                    | [`standards/`](standards/)                 |
-| Слід роботи з AI                    | [`ai/`](ai/)                               |
+| Що                                  | Де                                           |
+| ----------------------------------- | -------------------------------------------- |
+| Специфікація поточного завдання (3) | [`spec.md`](spec.md)                         |
+| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md)   |
+| Специфікація Завдання 2             | [`docs/task2/spec.md`](docs/task2/spec.md)   |
+| Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md) |
+| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                   |
+| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)         |
+| Рішення (ADR)                       | [`adr/`](adr/)                               |
+| Власні стандарти                    | [`standards/`](standards/)                   |
+| Слід роботи з AI                    | [`ai/`](ai/)                                 |

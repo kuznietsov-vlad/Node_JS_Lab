@@ -19,13 +19,22 @@ Dilymo («ділимо») — HTTP API для обліку спільних ви
 
 ## Як запустити
 
-Потрібен Node.js ≥ 22.18 (див. `.nvmrc`).
+Потрібен Node.js ≥ 22.18 (див. `.nvmrc`); для PostgreSQL — Docker.
 
 ```sh
 npm ci                  # install-скрипти пакетів вимкнено (.npmrc)
 npm run hooks:install   # один раз після клонування: вмикає .githooks/
-npm run dev             # http://localhost:3000/health, /version
-npm run check           # усі перевірки: формат, лінтер, типи, межі, тести, збірка
+
+# Етап 1 — статичні дані в пам'яті
+npm run dev             # http://localhost:3000
+
+# Етап 2 — PostgreSQL на ізольованому порту 55432
+npm run db:up
+DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run db:migrate
+DATABASE_URL=postgres://postgres:postgres@localhost:55432/dilymo npm run dev
+
+npm run check           # формат, лінтер, типи, межі, тести (без БД), збірка
+npm run test:pg         # усі тести, включно з PostgreSQL (окрема база на прогін)
 ```
 
 ## Документи

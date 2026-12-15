@@ -10,3 +10,5 @@ coverage/
 DEFENSE.pdf
 .stryker-tmp/
 reports/
+deploy/state/
+deploy/app.env

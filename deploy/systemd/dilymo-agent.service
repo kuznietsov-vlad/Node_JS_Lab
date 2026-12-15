@@ -1,0 +1,9 @@
+[Unit]
+Description=Dilymo pull agent: blue-green deploy of new images from GHCR
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=DEPLOY_DIR=/opt/dilymo/deploy
+ExecStart=/opt/dilymo/deploy/agent.sh

@@ -1,0 +1,9 @@
+# HTTPS без власного домену (рішення студента): SITE_ADDRESS = <ip-через-дефіси>.sslip.io —
+# Caddy сам отримує сертифікат Let's Encrypt.
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# Активний колір пише агент у state/upstream.caddy (`reverse_proxy app_green:3000 {…}`),
+	# потім `caddy reload` — без розриву поточних з'єднань.
+	import /etc/caddy/state/upstream.caddy
+}

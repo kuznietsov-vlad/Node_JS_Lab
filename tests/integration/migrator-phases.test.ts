@@ -101,7 +101,11 @@ if (!adminUrl) {
     test('створюються поза транзакцією; повтор — без змін; INVALID перестворюється', async () => {
       const url = await freshDb();
       await migrateStructure(url);
-      assert.deepEqual(await buildIndexes(url), ['001_expenses_created_by.sql']);
+      assert.deepEqual(await buildIndexes(url), [
+        '001_expenses_created_by.sql',
+        '002_expense_splits_group_id_missing.sql',
+        '003_expense_splits_group_user.sql',
+      ]);
       assert.equal(await valid(url), true);
       assert.deepEqual(await buildIndexes(url), []);
 
@@ -155,6 +159,7 @@ if (!adminUrl) {
         );
         assert.deepEqual(await migrateData(url, undefined, { batchPauseMs: 0 }), [
           '001_backfill_expenses_created_by.sql',
+          '002_backfill_expense_splits_group_id.sql',
         ]);
         const [left] = await db`SELECT count(*)::int AS n FROM expenses WHERE created_by IS NULL`;
         const [filled] =
@@ -162,6 +167,85 @@ if (!adminUrl) {
         assert.equal(left?.n, 0);
         assert.equal(filled?.n, 2500);
         assert.deepEqual(await migrateData(url), [], 'крок записаний — повтор нічого не робить');
+      } finally {
+        await db.end();
+      }
+    });
+  });
+
+  describe('Завдання 5: expense_splits.group_id — expand (005) → indexes → data → contract (006)', () => {
+    test('006 не застосовується, поки є незаповнені частки; після backfill баланси ті самі', async () => {
+      const url = await freshDb();
+      // «Реліз 1»: лише міграції 001–005
+      const release1 = tempDir({});
+      for (const f of readdirSync(join(DB_DIR, 'migrations')).filter((f) => f < '006')) {
+        copyFileSync(join(DB_DIR, 'migrations', f), join(release1, f));
+      }
+      const db = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        await migrateStructure(url, release1);
+        const [a] = await db`INSERT INTO users (email, name) VALUES ('a@t.io', 'A') RETURNING id`;
+        const [b] = await db`INSERT INTO users (email, name) VALUES ('b@t.io', 'B') RETURNING id`;
+        const [g] =
+          await db`INSERT INTO groups (name, created_by) VALUES ('G', ${a?.id}) RETURNING id`;
+        await db`INSERT INTO group_members (group_id, user_id) VALUES (${g?.id}, ${a?.id}), (${g?.id}, ${b?.id})`;
+        await db.begin(
+          (tx) => tx`
+          WITH e AS (
+            INSERT INTO expenses (group_id, paid_by, title, amount)
+            SELECT ${g?.id}, ${a?.id}, 'e' || n, 200 FROM generate_series(1, 300) n RETURNING id)
+          INSERT INTO expense_splits (expense_id, user_id, amount)
+          SELECT id, u, 100 FROM e, unnest(ARRAY[${a?.id}, ${b?.id}]::uuid[]) u`,
+        );
+        // Тригер 005 заповнює group_id нових часток з витрати
+        const [fresh] =
+          await db`SELECT count(*)::int AS n FROM expense_splits WHERE group_id = ${g?.id}`;
+        assert.equal(fresh?.n, 600);
+        // «Старі» частки, записані до 005: group_id порожній
+        await db`UPDATE expense_splits SET group_id = NULL`;
+        const before = await db`SELECT user_id, net FROM group_balances ORDER BY user_id`;
+
+        // «Реліз 2» до backfill → запобіжник 006
+        await assert.rejects(migrateStructure(url), /backfill is not finished/);
+
+        assert.ok((await buildIndexes(url)).includes('002_expense_splits_group_id_missing.sql'));
+        await migrateData(url, undefined, { batchPauseMs: 0 });
+        const [left] =
+          await db`SELECT count(*)::int AS n FROM expense_splits WHERE group_id IS NULL`;
+        assert.equal(left?.n, 0);
+
+        assert.deepEqual(await migrateStructure(url), ['006_group_balances_by_split_group.sql']);
+        const after = await db`SELECT user_id, net FROM group_balances ORDER BY user_id`;
+        assert.deepEqual(after, before, 'нова формула view дає ті самі баланси');
+        // A заплатив 300 × 200, його частка 300 × 100 → +30 000; B винен 30 000
+        const net = new Map(after.map((r) => [r.user_id as string, Number(r.net)]));
+        assert.equal(net.get(a?.id as string), 30_000);
+        assert.equal(net.get(b?.id as string), -30_000);
+      } finally {
+        await db.end();
+        rmSync(release1, { recursive: true, force: true });
+      }
+    });
+
+    test('тригер бере group_id з витрати, навіть якщо застосунок передав інший', async () => {
+      const url = await freshDb();
+      await migrateStructure(url);
+      const db = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        const [a] = await db`INSERT INTO users (email, name) VALUES ('c@t.io', 'C') RETURNING id`;
+        const [g1] =
+          await db`INSERT INTO groups (name, created_by) VALUES ('G1', ${a?.id}) RETURNING id`;
+        const [g2] =
+          await db`INSERT INTO groups (name, created_by) VALUES ('G2', ${a?.id}) RETURNING id`;
+        await db`INSERT INTO group_members (group_id, user_id) VALUES (${g1?.id}, ${a?.id})`;
+        const [row] = await db.begin(
+          (tx) => tx`
+          WITH e AS (INSERT INTO expenses (group_id, paid_by, title, amount)
+                     VALUES (${g1?.id}, ${a?.id}, 'x', 100) RETURNING id)
+          INSERT INTO expense_splits (expense_id, user_id, amount, group_id)
+          SELECT id, ${a?.id}, 100, ${g2?.id} FROM e RETURNING group_id`,
+        );
+        assert.equal(row?.group_id, g1?.id);
       } finally {
         await db.end();
       }

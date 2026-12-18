@@ -1,0 +1,44 @@
+Subquery Scan on group_balances  (cost=71.37..71.57 rows=6 width=24) (actual time=0.355..0.403 rows=7 loops=1)
+  Buffers: shared hit=24
+  ->  GroupAggregate  (cost=71.37..71.51 rows=6 width=40) (actual time=0.354..0.401 rows=7 loops=1)
+        Group Key: gm.user_id
+        Buffers: shared hit=24
+        ->  Sort  (cost=71.37..71.39 rows=6 width=40) (actual time=0.339..0.360 rows=593 loops=1)
+              Sort Key: gm.user_id
+              Sort Method: quicksort  Memory: 62kB
+              Buffers: shared hit=24
+              ->  Hash Right Join  (cost=4.88..71.29 rows=6 width=40) (actual time=0.042..0.257 rows=593 loops=1)
+                    Hash Cond: (expenses.paid_by = gm.user_id)
+                    Buffers: shared hit=21
+                    ->  Append  (cost=0.42..65.26 rows=600 width=40) (actual time=0.015..0.168 rows=593 loops=1)
+                          Buffers: shared hit=18
+                          ->  Index Only Scan using idx_expenses_group_payer_amount on expenses  (cost=0.42..10.87 rows=140 width=40) (actual time=0.015..0.028 rows=140 loops=1)
+                                Index Cond: (group_id = '9e1e4aee-e538-437f-8e25-4d65598a7af9'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=5
+                          ->  Subquery Scan on "*SELECT* 2"  (cost=0.42..42.07 rows=420 width=40) (actual time=0.021..0.087 rows=413 loops=1)
+                                Buffers: shared hit=7
+                                ->  Index Only Scan using idx_expense_splits_group_user on expense_splits es  (cost=0.42..37.87 rows=420 width=40) (actual time=0.020..0.059 rows=413 loops=1)
+                                      Index Cond: (group_id = '9e1e4aee-e538-437f-8e25-4d65598a7af9'::uuid)
+                                      Filter: (amount > 0)
+                                      Heap Fetches: 0
+                                      Buffers: shared hit=7
+                          ->  Index Only Scan using idx_settlements_group_from_amount on settlements  (cost=0.29..4.64 rows=20 width=40) (actual time=0.009..0.010 rows=20 loops=1)
+                                Index Cond: (group_id = '9e1e4aee-e538-437f-8e25-4d65598a7af9'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=3
+                          ->  Index Only Scan using idx_settlements_group_to_amount on settlements settlements_1  (cost=0.29..4.69 rows=20 width=40) (actual time=0.007..0.008 rows=20 loops=1)
+                                Index Cond: (group_id = '9e1e4aee-e538-437f-8e25-4d65598a7af9'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=3
+                    ->  Hash  (cost=4.38..4.38 rows=6 width=32) (actual time=0.020..0.020 rows=7 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=3
+                          ->  Index Only Scan using idx_group_members_active on group_members gm  (cost=0.28..4.38 rows=6 width=32) (actual time=0.016..0.016 rows=7 loops=1)
+                                Index Cond: (group_id = '9e1e4aee-e538-437f-8e25-4d65598a7af9'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=539
+Planning Time: 0.919 ms
+Execution Time: 0.458 ms

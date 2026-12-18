@@ -42,6 +42,9 @@ log "new image $NEW (sha $SHA): deploying to $IDLE, active=${ACTIVE:-none}"
 
 # 1. Новий колір з новим образом (запис у images.env — щоб рестарт хоста підняв ту саму версію)
 sed -i "s#^APP_IMAGE_${IDLE^^}=.*#APP_IMAGE_${IDLE^^}=${NEW}#" "$STATE/images.env"
+# БД піднімаємо явно: --no-deps (щоб не чіпати інший колір) не стартує й залежності, і на першому
+# розгортанні app падав з `getaddrinfo ENOTFOUND db`. --wait — до healthcheck pg_isready.
+compose up -d --wait db
 compose up -d --no-deps --force-recreate "app_$IDLE"
 CONTAINER=$(compose ps -q "app_$IDLE")
 

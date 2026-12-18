@@ -82,6 +82,7 @@ describe('deploy/agent.sh — blue-green', () => {
       /^compose (up|stop|exec -T caddy caddy reload|run)/.test(c),
     );
     assert.deepEqual(order, [
+      'compose up -d --wait db',
       'compose up -d --no-deps --force-recreate app_blue',
       'compose up -d --no-recreate caddy',
       'compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile',
@@ -105,6 +106,9 @@ describe('deploy/agent.sh — blue-green', () => {
     assert.equal(r.state('active_color'), 'green');
     assert.match(r.state('upstream.caddy'), /app_green/);
     assert.match(r.state('images.env'), /APP_IMAGE_GREEN=img@sha256:bbbb/);
+    const db = r.calls.indexOf('compose up -d --wait db');
+    const green = r.calls.indexOf('compose up -d --no-deps --force-recreate app_green');
+    assert.ok(db >= 0 && green > db, 'БД піднята до старту нового кольору');
     const reload = r.calls.findIndex((c) => c.includes('caddy reload'));
     const stopBlue = r.calls.findIndex((c) => c === 'compose stop app_blue');
     assert.ok(reload >= 0 && stopBlue > reload, 'старий колір гаситься після перемикання');

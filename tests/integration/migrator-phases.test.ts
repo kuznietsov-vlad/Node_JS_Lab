@@ -173,12 +173,17 @@ if (!adminUrl) {
     });
   });
 
-  describe('Завдання 5: expense_splits.group_id — expand (005)', () => {
-    test('старі частки без group_id заповнюються фазою data; баланси не змінюються', async () => {
+  describe('Завдання 5: expense_splits.group_id — expand (005) → indexes → data → contract (006)', () => {
+    test('006 не застосовується, поки є незаповнені частки; після backfill баланси ті самі', async () => {
       const url = await freshDb();
-      await migrateStructure(url);
+      // «Реліз 1»: лише міграції 001–005
+      const release1 = tempDir({});
+      for (const f of readdirSync(join(DB_DIR, 'migrations')).filter((f) => f < '006')) {
+        copyFileSync(join(DB_DIR, 'migrations', f), join(release1, f));
+      }
       const db = postgres(url, { max: 1, onnotice: () => {} });
       try {
+        await migrateStructure(url, release1);
         const [a] = await db`INSERT INTO users (email, name) VALUES ('a@t.io', 'A') RETURNING id`;
         const [b] = await db`INSERT INTO users (email, name) VALUES ('b@t.io', 'B') RETURNING id`;
         const [g] =
@@ -192,25 +197,33 @@ if (!adminUrl) {
           INSERT INTO expense_splits (expense_id, user_id, amount)
           SELECT id, u, 100 FROM e, unnest(ARRAY[${a?.id}, ${b?.id}]::uuid[]) u`,
         );
+        // Тригер 005 заповнює group_id нових часток з витрати
+        const [fresh] =
+          await db`SELECT count(*)::int AS n FROM expense_splits WHERE group_id = ${g?.id}`;
+        assert.equal(fresh?.n, 600);
         // «Старі» частки, записані до 005: group_id порожній
         await db`UPDATE expense_splits SET group_id = NULL`;
         const before = await db`SELECT user_id, net FROM group_balances ORDER BY user_id`;
+
+        // «Реліз 2» до backfill → запобіжник 006
+        await assert.rejects(migrateStructure(url), /backfill is not finished/);
 
         assert.ok((await buildIndexes(url)).includes('002_expense_splits_group_id_missing.sql'));
         await migrateData(url, undefined, { batchPauseMs: 0 });
         const [left] =
           await db`SELECT count(*)::int AS n FROM expense_splits WHERE group_id IS NULL`;
-        const [filled] =
-          await db`SELECT count(*)::int AS n FROM expense_splits WHERE group_id = ${g?.id}`;
         assert.equal(left?.n, 0);
-        assert.equal(filled?.n, 600);
-        // реліз 1 view не чіпає: баланси ті самі до й після backfill
-        assert.deepEqual(
-          await db`SELECT user_id, net FROM group_balances ORDER BY user_id`,
-          before,
-        );
+
+        assert.deepEqual(await migrateStructure(url), ['006_group_balances_by_split_group.sql']);
+        const after = await db`SELECT user_id, net FROM group_balances ORDER BY user_id`;
+        assert.deepEqual(after, before, 'нова формула view дає ті самі баланси');
+        // A заплатив 300 × 200, його частка 300 × 100 → +30 000; B винен 30 000
+        const net = new Map(after.map((r) => [r.user_id as string, Number(r.net)]));
+        assert.equal(net.get(a?.id as string), 30_000);
+        assert.equal(net.get(b?.id as string), -30_000);
       } finally {
         await db.end();
+        rmSync(release1, { recursive: true, force: true });
       }
     });
 

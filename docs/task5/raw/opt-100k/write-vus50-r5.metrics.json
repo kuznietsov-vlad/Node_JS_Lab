@@ -1,0 +1,17 @@
+{
+  "scenario": "write",
+  "vus": 50,
+  "rep": 5,
+  "wall_s": 30.248,
+  "node_cpu_s": 17.25,
+  "pg_cpu_s": 20.32,
+  "node_rss_peak_kb": 129588,
+  "expenses_after": 124575,
+  "db": {
+    "exec_ms": 183199.60401199953,
+    "io_read_ms": 95.83175400000034,
+    "io_write_ms": 148.53744399999997,
+    "calls": 836948,
+    "temp_blks_written": 0
+  }
+}

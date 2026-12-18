@@ -44,21 +44,22 @@ npm run check           # формат, лінтер, типи, межі, тес
 
 ## Документи
 
-| Що                                  | Де                                                               |
-| ----------------------------------- | ---------------------------------------------------------------- |
-| Специфікація поточного завдання (4) | [`spec.md`](spec.md)                                             |
-| Завдання 5: бейзлайн продуктивності | [`docs/task5/baseline.md`](docs/task5/baseline.md)               |
-| Завдання 5: бібліотека балансів     | [`packages/balances`](packages/balances), adr/0013               |
-| Специфікація Завдання 3             | [`docs/task3/spec.md`](docs/task3/spec.md)                       |
-| CI/CD                               | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), adr/0011 |
-| Розгортання стейджу/проду           | [`deploy/README.md`](deploy/README.md)                           |
-| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md)                       |
-| Специфікація Завдання 2             | [`docs/task2/spec.md`](docs/task2/spec.md)                       |
-| Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md)                     |
-| Звіт мутацій Завдання 3             | [`docs/task3/mutation-report.md`](docs/task3/mutation-report.md) |
-| Аудит Завдання 3                    | [`docs/task3/audit.md`](docs/task3/audit.md)                     |
-| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                                       |
-| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)                             |
-| Рішення (ADR)                       | [`adr/`](adr/)                                                   |
-| Власні стандарти                    | [`standards/`](standards/)                                       |
-| Слід роботи з AI                    | [`ai/`](ai/)                                                     |
+| Що                                  | Де                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| Специфікація поточного завдання (4) | [`spec.md`](spec.md)                                                                          |
+| Завдання 5: бейзлайн продуктивності | [`docs/task5/baseline.md`](docs/task5/baseline.md)                                            |
+| Завдання 5: оптимізація й аудит     | [`docs/task5/optimization.md`](docs/task5/optimization.md), [`audit.md`](docs/task5/audit.md) |
+| Завдання 5: бібліотека балансів     | [`packages/balances`](packages/balances), adr/0013                                            |
+| Специфікація Завдання 3             | [`docs/task3/spec.md`](docs/task3/spec.md)                                                    |
+| CI/CD                               | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), adr/0011                              |
+| Розгортання стейджу/проду           | [`deploy/README.md`](deploy/README.md)                                                        |
+| Специфікація Завдання 1             | [`docs/task1/spec.md`](docs/task1/spec.md)                                                    |
+| Специфікація Завдання 2             | [`docs/task2/spec.md`](docs/task2/spec.md)                                                    |
+| Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md)                                                  |
+| Звіт мутацій Завдання 3             | [`docs/task3/mutation-report.md`](docs/task3/mutation-report.md)                              |
+| Аудит Завдання 3                    | [`docs/task3/audit.md`](docs/task3/audit.md)                                                  |
+| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                                                                    |
+| Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)                                                          |
+| Рішення (ADR)                       | [`adr/`](adr/)                                                                                |
+| Власні стандарти                    | [`standards/`](standards/)                                                                    |
+| Слід роботи з AI                    | [`ai/`](ai/)                                                                                  |

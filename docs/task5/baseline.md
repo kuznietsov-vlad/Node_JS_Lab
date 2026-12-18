@@ -15,6 +15,8 @@
 | Навантаження    | k6 v2.4.0, `scripts/perf/k6.ts`: `read_hot`, `read_typical`, `write`, `mixed` (80% читання / 20% запис, 30% запитів — у гарячу групу); 10 і 50 VU; 30 с; **5 повторів**; кожен повтор — на свіжій копії бази з шаблону                      |
 | CPU / I/O / RAM | CPU процесу Node і всіх процесів PostgreSQL — з `/proc` (utime+stime); час виконання в БД і очікування I/O — `pg_stat_statements` (`total_exec_time`, `blk_*_time`); RSS Node — `/proc/<pid>/status` щосекунди; профіль — `node --cpu-prof` |
 
+Фронтенду в Dilymo немає (лише HTTP API), тому Lighthouse, PageSpeed і web-vitals не застосовні — міряли латентність API і базу.
+
 Відтворення: `make perf-data`, `make bench`, `make perf-report`. Сирі результати — [`raw/`](raw/), плани — [`explain/`](explain/).
 
 ## Результати

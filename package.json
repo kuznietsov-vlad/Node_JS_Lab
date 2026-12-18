@@ -4,24 +4,27 @@
   "private": true,
   "description": "HTTP API для обліку спільних витрат у групі",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "engines": {
     "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "node --watch src/main.ts",
     "start": "node dist/main.js",
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run build -w @dilymo/balances && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit && tsc -p packages/balances/tsconfig.build.json --noEmit",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint": "biome lint .",
     "boundaries": "node scripts/check-boundaries.ts",
-    "test": "LOG_LEVEL=silent node --test \"tests/**/*.test.ts\"",
+    "test": "LOG_LEVEL=silent node --test \"tests/**/*.test.ts\" \"packages/*/test/**/*.test.ts\"",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run boundaries && npm test && npm run build",
     "hooks:install": "git config core.hooksPath .githooks",
     "db:up": "docker compose up -d db",
     "db:migrate": "node scripts/db/migrate.ts",
-    "test:pg": "LOG_LEVEL=silent TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres:postgres@localhost:55432/postgres} node --test \"tests/**/*.test.ts\""
+    "test:pg": "LOG_LEVEL=silent TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres:postgres@localhost:55432/postgres} node --test \"tests/**/*.test.ts\" \"packages/*/test/**/*.test.ts\""
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",

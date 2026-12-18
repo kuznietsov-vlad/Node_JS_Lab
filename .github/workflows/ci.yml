@@ -64,7 +64,7 @@ jobs:
       # Ті самі тести, що й `make test`; skipped має бути 0 — інакше PostgreSQL-тести не виконались
       - name: tests
         shell: bash # явно: так GitHub вмикає pipefail — падіння тестів не загубиться в | tee
-        run: node --test "tests/**/*.test.ts" | tee test.log
+        run: node --test "tests/**/*.test.ts" "packages/*/test/**/*.test.ts" | tee test.log
       - run: grep -q "^# skipped 0$" test.log
 
   commits:

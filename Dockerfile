@@ -8,16 +8,21 @@ ARG NODE_IMAGE=node:22-bookworm-slim
 # --- збірка TypeScript → dist/ -------------------------------------------------
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
+# package.json бібліотек-workspace потрібні npm ci ще до копіювання коду (Завдання 5)
 COPY package.json package-lock.json .npmrc ./
+COPY packages/balances/package.json ./packages/balances/
 RUN npm ci
 COPY tsconfig.json tsconfig.build.json ./
+COPY packages/balances/tsconfig.build.json ./packages/balances/
+COPY packages/balances/src ./packages/balances/src
 COPY src ./src
 RUN npm run build
 
-# --- лише runtime-залежності (postgres) — без Stryker, Biome, TypeScript ----------------
+# --- лише runtime-залежності (postgres + workspace-бібліотеки) — без Stryker, Biome, TypeScript
 FROM ${NODE_IMAGE} AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
+COPY packages/balances/package.json ./packages/balances/
 RUN npm ci --omit=dev
 
 # --- runtime ------------------------------------------------------------------
@@ -27,6 +32,9 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# @dilymo/balances: node_modules/@dilymo/balances — симлінк на ../../packages/balances
+COPY --from=build /app/packages/balances/package.json ./packages/balances/
+COPY --from=build /app/packages/balances/dist ./packages/balances/dist
 COPY db ./db
 COPY package.json ./
 

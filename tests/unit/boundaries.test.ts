@@ -117,3 +117,51 @@ test('драйвер postgres — лише з platform/db', () => {
   );
   assert.deepEqual(rules('src/platform/db/db.ts', "import postgres from 'postgres';"), []);
 });
+
+// --- Завдання 5: бібліотека-workspace ---------------------------------------------------------
+const libConfig: BoundariesConfig = {
+  modules: { shared: [], balances: ['shared'], users: ['shared'] },
+  externals: { '@dilymo/balances': ['src/modules/balances/'] },
+  libraries: { '@dilymo/balances': 'packages/balances/src' },
+};
+const libRules = (path: string, source: string) =>
+  checkBoundaries([{ path, source }], libConfig, ['shared', 'balances', 'users']).map(
+    (v) => v.rule,
+  );
+
+test('бібліотека: власні відносні імпорти — без порушень', () => {
+  assert.deepEqual(libRules('packages/balances/src/index.ts', "export * from './service.ts';"), []);
+});
+
+test('бібліотека не імпортує node:*, npm-пакети і застосунок — лише DI', () => {
+  for (const specifier of [
+    'node:fs',
+    'postgres',
+    '../../../src/modules/shared/index.ts',
+    '../../../src/platform/db/index.ts',
+  ]) {
+    assert.deepEqual(
+      libRules('packages/balances/src/service.ts', `import x from '${specifier}';`),
+      ['library-isolation'],
+      specifier,
+    );
+  }
+});
+
+test('застосунок: бібліотеку імпортує лише модуль balances і лише з кореня пакета', () => {
+  assert.deepEqual(
+    libRules('src/modules/balances/balances.service.ts', "import * as L from '@dilymo/balances';"),
+    [],
+  );
+  assert.deepEqual(
+    libRules('src/modules/users/users.service.ts', "import * as L from '@dilymo/balances';"),
+    ['external-scope'],
+  );
+  assert.deepEqual(
+    libRules(
+      'src/modules/balances/balances.service.ts',
+      "import { x } from '@dilymo/balances/src/service.ts';",
+    ),
+    ['library-public-api'],
+  );
+});

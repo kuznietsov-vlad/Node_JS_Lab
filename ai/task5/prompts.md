@@ -18,3 +18,10 @@ _AI:_ розбір стану, розвідувальний прогін на 10
 
 _AI:_ k6 v2.4.0, генератор даних, `bench.sh`, `report.ts`; бейзлайн 100 тис. і 1 млн
 (80 прогонів), EXPLAIN, використання індексів, профіль Node — `docs/task5/baseline.md`.
+
+---
+
+**3.** Рішення студента — [`decisions-02.md`](decisions-02.md).
+
+_AI:_ бібліотека `packages/balances` (`@dilymo/balances`), адаптери в `src/modules/balances`,
+правила межі в `npm run boundaries`, adr/0013.

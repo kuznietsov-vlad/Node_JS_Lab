@@ -22,10 +22,10 @@ db-up:
 
 test: node_modules db-up
 	npm run --silent build
-	node --test "tests/**/*.test.ts"
+	node --test "tests/**/*.test.ts" "packages/*/test/**/*.test.ts"
 
 unit: node_modules
-	node --test "tests/unit/**/*.test.ts"
+	node --test "tests/unit/**/*.test.ts" "packages/*/test/**/*.test.ts"
 
 integration: node_modules db-up
 	node --test "tests/integration/**/*.test.ts"

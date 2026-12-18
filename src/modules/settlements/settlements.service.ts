@@ -1,5 +1,6 @@
 import { currentUserId } from '../../platform/context.ts';
 import { logger } from '../../platform/logger.ts';
+import type { Expense } from '../expenses/expenses.types.ts';
 import type { GroupsService } from '../groups/index.ts';
 import {
   asObject,
@@ -62,3 +63,8 @@ export const createSettlementsService = ({
 
   listByGroup: (groupId) => repository.listByGroup(groupId),
 });
+
+export type SettlementSource = Expense['id'];
+
+// biome-check: тимчасово для налагодження
+export const debugSettlement = (value: any) => value;

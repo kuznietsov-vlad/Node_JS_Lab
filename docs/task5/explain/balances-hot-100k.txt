@@ -1,0 +1,55 @@
+Subquery Scan on group_balances  (cost=13044.55..13060.79 rows=50 width=24) (actual time=117.359..131.443 rows=50 loops=1)
+  Buffers: shared hit=3028, temp read=736 written=738
+  I/O Timings: temp read=0.874 write=2.973
+  ->  GroupAggregate  (cost=13044.55..13060.29 rows=50 width=40) (actual time=117.358..131.434 rows=50 loops=1)
+        Group Key: gm.user_id
+        Buffers: shared hit=3028, temp read=736 written=738
+        I/O Timings: temp read=0.874 write=2.973
+        ->  Sort  (cost=13044.55..13049.54 rows=1999 width=40) (actual time=117.076..124.281 rows=120178 loops=1)
+              Sort Key: gm.user_id
+              Sort Method: external merge  Disk: 5888kB
+              Buffers: shared hit=3028, temp read=736 written=738
+              I/O Timings: temp read=0.874 write=2.973
+              ->  Hash Right Join  (cost=6.20..12934.95 rows=1999 width=40) (actual time=0.072..91.398 rows=120178 loops=1)
+                    Hash Cond: (expenses.paid_by = gm.user_id)
+                    Buffers: shared hit=3025
+                    ->  Append  (cost=0.42..12611.02 rows=121031 width=40) (actual time=0.022..78.960 rows=120178 loops=1)
+                          Buffers: shared hit=3022
+                          ->  Index Only Scan using idx_expenses_group_payer_amount on expenses  (cost=0.42..1689.14 rows=30213 width=40) (actual time=0.021..2.753 rows=30000 loops=1)
+                                Index Cond: (group_id = '1c39ed01-e71b-4ec4-b343-d31c7b362402'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=229
+                          ->  Subquery Scan on "*SELECT* 2"  (cost=2122.81..10307.40 rows=90778 width=40) (actual time=6.161..69.192 rows=90138 loops=1)
+                                Buffers: shared hit=2787
+                                ->  Hash Join  (cost=2122.81..9399.62 rows=90778 width=40) (actual time=6.160..62.929 rows=90138 loops=1)
+                                      Hash Cond: (es.expense_id = e.id)
+                                      Buffers: shared hit=2787
+                                      ->  Seq Scan on expense_splits es  (cost=0.00..6261.12 rows=300460 width=40) (actual time=0.008..21.005 rows=300490 loops=1)
+                                            Filter: (amount > 0)
+                                            Buffers: shared hit=2505
+                                      ->  Hash  (cost=1745.14..1745.14 rows=30213 width=32) (actual time=6.113..6.114 rows=30000 loops=1)
+                                            Buckets: 32768  Batches: 1  Memory Usage: 2131kB
+                                            Buffers: shared hit=282
+                                            ->  Index Only Scan using idx_expenses_group_created on expenses e  (cost=0.42..1745.14 rows=30213 width=32) (actual time=0.015..3.051 rows=30000 loops=1)
+                                                  Index Cond: (group_id = '1c39ed01-e71b-4ec4-b343-d31c7b362402'::uuid)
+                                                  Heap Fetches: 0
+                                                  Buffers: shared hit=282
+                          ->  Index Only Scan using idx_settlements_group_from_amount on settlements  (cost=0.29..4.64 rows=20 width=40) (actual time=0.071..0.073 rows=20 loops=1)
+                                Index Cond: (group_id = '1c39ed01-e71b-4ec4-b343-d31c7b362402'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=3
+                          ->  Index Only Scan using idx_settlements_group_to_amount on settlements settlements_1  (cost=0.29..4.69 rows=20 width=40) (actual time=0.012..0.014 rows=20 loops=1)
+                                Index Cond: (group_id = '1c39ed01-e71b-4ec4-b343-d31c7b362402'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=3
+                    ->  Hash  (cost=5.16..5.16 rows=50 width=32) (actual time=0.034..0.035 rows=50 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 12kB
+                          Buffers: shared hit=3
+                          ->  Index Only Scan using idx_group_members_active on group_members gm  (cost=0.28..5.16 rows=50 width=32) (actual time=0.022..0.025 rows=50 loops=1)
+                                Index Cond: (group_id = '1c39ed01-e71b-4ec4-b343-d31c7b362402'::uuid)
+                                Heap Fetches: 0
+                                Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=542
+Planning Time: 1.291 ms
+Execution Time: 132.013 ms

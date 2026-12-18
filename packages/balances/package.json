@@ -1,0 +1,21 @@
+{
+  "name": "@dilymo/balances",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Баланси групи Dilymo: типізований контракт і логіка без жодної реалізації сховища (Завдання 5, DI).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}

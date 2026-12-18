@@ -9,6 +9,12 @@ export interface BoundariesConfig {
    * Напр. `{ "postgres": ["src/platform/db/"] }`: драйвер БД не просочується в модулі.
    */
   readonly externals: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Бібліотеки-workspace (Завдання 5): npm-ім'я → тека з вихідним кодом, напр.
+   * `{ "@dilymo/balances": "packages/balances/src" }`. Код бібліотеки імпортує лише сам себе
+   * (без node:*, npm-пакетів і застосунку); застосунок — лише корінь пакета, без підшляхів.
+   */
+  readonly libraries?: Readonly<Record<string, string>>;
 }
 
 export interface SourceFile {
@@ -28,6 +34,7 @@ type Zone =
   | { readonly kind: 'module'; readonly name: string; readonly rest: string }
   | { readonly kind: 'platform' }
   | { readonly kind: 'app' }
+  | { readonly kind: 'library'; readonly name: string; readonly root: string }
   | { readonly kind: 'other' };
 
 /**
@@ -37,7 +44,10 @@ type Zone =
 export const extractImports = (source: string): string[] =>
   ts.preProcessFile(source, true, true).importedFiles.map((file) => file.fileName);
 
-const zoneOf = (path: string): Zone => {
+const zoneOf = (path: string, libraries: BoundariesConfig['libraries'] = {}): Zone => {
+  for (const [name, root] of Object.entries(libraries)) {
+    if (path === root || path.startsWith(`${root}/`)) return { kind: 'library', name, root };
+  }
   const parts = path.split('/');
   if (parts[0] !== 'src') return { kind: 'other' };
   if (parts[1] === 'modules' && parts[2]) {
@@ -112,13 +122,35 @@ export const checkBoundaries = (
     });
   }
 
+  const libraries = config.libraries ?? {};
+
   for (const file of files) {
-    const from = zoneOf(file.path);
+    const from = zoneOf(file.path, libraries);
     for (const specifier of extractImports(file.source)) {
       const fail = (rule: string, message: string) =>
         violations.push({ file: file.path, specifier, rule, message });
 
+      if (from.kind === 'library') {
+        const resolved = specifier.startsWith('.')
+          ? posix.normalize(posix.join(posix.dirname(file.path), specifier))
+          : '';
+        if (!resolved.startsWith(`${from.root}/`)) {
+          fail(
+            'library-isolation',
+            `бібліотека "${from.name}" імпортує лише власні файли (без node:*, npm-пакетів і застосунку) — залежності приходять через DI`,
+          );
+        }
+        continue;
+      }
+
       if (!specifier.startsWith('.')) {
+        const library = Object.keys(libraries).find(
+          (name) => specifier === name || specifier.startsWith(`${name}/`),
+        );
+        if (library && specifier !== library) {
+          fail('library-public-api', `бібліотеку "${library}" імпортують лише з кореня пакета`);
+          continue;
+        }
         if (specifier.startsWith('node:')) continue;
         if (from.kind === 'other') continue;
         const pkg = specifier.startsWith('@')

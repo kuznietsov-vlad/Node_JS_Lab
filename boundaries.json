@@ -8,5 +8,11 @@
     "settlements": ["shared", "groups"],
     "balances": ["shared", "groups", "expenses", "settlements"]
   },
-  "externals": { "postgres": ["src/platform/db/"] }
+  "externals": {
+    "postgres": ["src/platform/db/"],
+    "@dilymo/balances": ["src/modules/balances/"]
+  },
+  "libraries": {
+    "@dilymo/balances": "packages/balances/src"
+  }
 }

@@ -18,11 +18,18 @@ flowchart TD
   app -.->|"читає баланси"| balances
   app -.->|"реалізує порт ExitPolicy"| groups
   shared["shared<br/>(Money, Id, DomainError)"]
+  lib["packages/balances<br/>@dilymo/balances<br/>контракт + логіка, 0 залежностей"]
+  balances -->|"DI: сховище, членство, поточний юзер"| lib
 ```
 
 Стрілка «A → B» — A імпортує публічний `index.ts` модуля B. Від `shared` залежать усі
 модулі (на схемі не показано). Пунктир — порт і адаптер: `groups` оголошує `ExitPolicy`,
 `src/app` реалізує його поверх `balances`, тож циклу `groups ↔ balances` немає.
+
+**Бібліотека `@dilymo/balances` (Завдання 5, adr/0013).** Контракт і логіка балансів — у
+`packages/balances`; бібліотека не імпортує нічого, крім власних файлів. Модуль застосунку
+`src/modules/balances` — адаптер: реалізації сховища (PostgreSQL, пам'ять), HTTP-маршрут і
+передача залежностей. Межу перевіряє `npm run boundaries`.
 
 ## Структура папок
 

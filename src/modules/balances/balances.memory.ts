@@ -1,7 +1,7 @@
 import type { ExpensesRepository } from '../expenses/index.ts';
 import type { GroupsRepository } from '../groups/index.ts';
 import type { SettlementsRepository } from '../settlements/index.ts';
-import type { SignedMoney, UserId } from '../shared/index.ts';
+import type { UserId } from '../shared/index.ts';
 import type { BalancesRepository } from './balances.repository.ts';
 
 export interface MemoryBalancesDeps {
@@ -10,7 +10,7 @@ export interface MemoryBalancesDeps {
   readonly settlements: Pick<SettlementsRepository, 'listByGroup'>;
 }
 
-/** Етап 1: та сама формула, що й view `group_balances` (лише активні учасники). */
+/** Реалізація порту в пам'яті: та сама формула, що й view `group_balances` (лише активні учасники). */
 export const createMemoryBalancesRepository = (deps: MemoryBalancesDeps): BalancesRepository => ({
   async netByGroup(groupId) {
     const net = new Map<UserId, number>(
@@ -27,6 +27,6 @@ export const createMemoryBalancesRepository = (deps: MemoryBalancesDeps): Balanc
       add(s.fromUserId, s.amount);
       add(s.toUserId, -s.amount);
     }
-    return [...net].map(([userId, value]) => ({ userId, net: value as SignedMoney }));
+    return [...net].map(([userId, value]) => ({ userId, net: value }));
   },
 });

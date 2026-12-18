@@ -47,6 +47,8 @@ npm run check           # формат, лінтер, типи, межі, тес
 | Що                                  | Де                                                               |
 | ----------------------------------- | ---------------------------------------------------------------- |
 | Специфікація поточного завдання (4) | [`spec.md`](spec.md)                                             |
+| Завдання 5: бейзлайн продуктивності | [`docs/task5/baseline.md`](docs/task5/baseline.md)               |
+| Завдання 5: бібліотека балансів     | [`packages/balances`](packages/balances), adr/0013               |
 | Специфікація Завдання 3             | [`docs/task3/spec.md`](docs/task3/spec.md)                       |
 | CI/CD                               | [`.github/workflows/ci.yml`](.github/workflows/ci.yml), adr/0011 |
 | Розгортання стейджу/проду           | [`deploy/README.md`](deploy/README.md)                           |

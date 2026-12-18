@@ -55,7 +55,8 @@ npm run check           # формат, лінтер, типи, межі, тес
 | Аудит Завдання 2                    | [`docs/task2/audit.md`](docs/task2/audit.md)                     |
 | Звіт мутацій Завдання 3             | [`docs/task3/mutation-report.md`](docs/task3/mutation-report.md) |
 | Аудит Завдання 3                    | [`docs/task3/audit.md`](docs/task3/audit.md)                     |
-| Захист Завдання 1                   | [`DEFENSE.md`](DEFENSE.md)                                       |
+| Захист поточного завдання (4)       | [`DEFENSE.md`](DEFENSE.md)                                       |
+| Захист Завдання 1                   | [`docs/task1/DEFENSE.md`](docs/task1/DEFENSE.md)                 |
 | Архітектура                         | [`ARCHITECTURE.md`](ARCHITECTURE.md)                             |
 | Рішення (ADR)                       | [`adr/`](adr/)                                                   |
 | Власні стандарти                    | [`standards/`](standards/)                                       |
